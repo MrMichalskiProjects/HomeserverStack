@@ -1,0 +1,12 @@
+---
+# Template — copy to users_database.yml (gitignored) and replace the values:
+#   cp users_database.yml.example users_database.yml
+# Generate the hash with README step 2, quote it with single quotes.
+users:
+  youruser:
+    disabled: false
+    displayname: 'Your Name'
+    password: 'REPLACE_WITH_ARGON2_HASH'
+    email: 'you@example.com'
+    groups:
+      - 'admins'

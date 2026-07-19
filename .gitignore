@@ -1,0 +1,25 @@
+# secrets & private values
+.env
+*/.env
+fail2ban/jail.d/homeserver.local
+wireguard/config/
+wireguard/data/
+authelia/config/users_database.yml
+authelia/config/db.sqlite3
+authelia/config/notification.txt
+nginx/certs/*.pem
+
+# runtime data
+odysseus/
+syncthing/data/
+kiwix/zim/*.zim
+beszel/beszel_data/
+beszel/beszel_agent_data/
+# SimpleX identity keys + message/file stores (auto-created on first up)
+simplex/smp/
+simplex/xftp/
+
+# logs (created at runtime; nginx + authelia ones are tailed by host fail2ban)
+nginx/logs/
+authelia/config/authelia.log
+homepage/config/logs/

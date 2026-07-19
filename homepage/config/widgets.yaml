@@ -1,0 +1,10 @@
+- search:
+    provider: custom
+    url: https://searx.example.com/search?q=
+    target: _self
+    
+- datetime:
+    text_size: xl
+    format:
+      dateStyle: long
+      timeStyle: short

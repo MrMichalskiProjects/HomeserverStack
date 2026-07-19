@@ -1,0 +1,30 @@
+services:
+  plik-init:
+    image: alpine:3.23
+    user: "0"
+    # no default /files dir - needed for image to start properly
+    command: chown 1000:1000 /files
+    restart: "no"
+    volumes:
+      - plik-files:/files
+
+  plik:
+    image: rootgg/plik:1.4.2
+    restart: unless-stopped
+    depends_on:
+      plik-init:
+        condition: service_completed_successfully
+    ports:
+      - "8084:8080"
+    volumes:
+      - ./plikd.cfg:/home/plik/server/plikd.cfg:ro
+      - plik-files:/home/plik/server/files
+    networks:
+      - proxy
+
+volumes:
+  plik-files:
+
+networks:
+  proxy:
+    external: true

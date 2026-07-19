@@ -1,0 +1,14 @@
+# 1. Fill out the "REPLACE_WITH..." fields with dat from wireguard config
+# 	downloaded from mullvad website
+# 2. ./set-country.sh <N> <country-code> (fills PublicKey/Endpoint)
+# 3. start wg<N> in the dashboard; add it to wg_autostart in compose.yaml
+[Interface]
+PrivateKey = REPLACE_WITH_MULLVAD_DEVICE_PRIVATE_KEY
+Address = REPLACE_WITH_MULLVAD_DEVICE_ADDRESS
+Table = REPLACE_WITH_GROUP_TABLE
+
+[Peer]
+PublicKey = REPLACE_WITH_MULLVAD_SERVER_PUBLIC_KEY
+Endpoint = REPLACE_WITH_MULLVAD_SERVER_ENDPOINT
+AllowedIPs = 0.0.0.0/0
+PersistentKeepalive = 25

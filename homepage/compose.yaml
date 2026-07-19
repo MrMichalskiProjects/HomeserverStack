@@ -1,0 +1,19 @@
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v1.13.2
+    restart: unless-stopped
+    ports:
+      - "8086:3000"
+    volumes:
+      - ./config:/app/config
+      # served at /icons/<file> — referenced by config/services.yaml
+      - ./icons:/app/public/icons:ro
+    environment:.
+      HOMEPAGE_ALLOWED_HOSTS: example.com,192.168.1.100:8086
+      LOG_TARGETS: stdout
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true

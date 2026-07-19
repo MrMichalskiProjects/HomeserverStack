@@ -1,0 +1,54 @@
+upstreams:
+  init:
+    strategy: fast
+  groups:
+    default:
+      - tcp-tls:dns.quad9.net
+      - tcp-tls:dns.mullvad.net
+
+bootstrapDns:
+  - upstream: tcp-tls:dns.quad9.net
+    ips:
+      - 9.9.9.9
+      - 149.112.112.112
+  - upstream: tcp-tls:dns.mullvad.net
+    ips:
+      - 194.242.2.2
+
+blocking:
+  denylists:
+    ads:
+      - https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts
+    trackers:
+      - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro.txt
+    malware:
+      - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/tif.medium.txt
+  clientGroupsBlock:
+    default:
+      - ads
+      - trackers
+      - malware
+  loading:
+    strategy: fast
+    downloads:
+      timeout: 4m
+      attempts: 5
+
+caching:
+  minTime: 5m
+  prefetching: true
+  
+customDNS:
+  customTTL: 1h
+  mapping:
+    YOUR-HOSTNAME.lan: 192.168.1.100
+    
+ports:
+  dns: 53
+  http: 4000
+
+prometheus:
+  enable: true
+
+# queryLog:
+#   type: console

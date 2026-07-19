@@ -1,0 +1,36 @@
+services:
+  gluetun:
+    image: qmcgaw/gluetun:v3.41.1
+    container_name: gluetun
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    env_file: .env
+    environment:
+      DNS_UPSTREAM_RESOLVER_TYPE: plain
+      DNS_UPSTREAM_PLAIN_ADDRESSES: "10.64.0.1:53"
+      HTTP_CONTROL_SERVER_ADDRESS: "127.0.0.1:8001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8082:8082" # searxng
+      - "8083:8080" # redlib
+      - "7000:7000" # odysseus web UI
+      - "127.0.0.1:8100:8000" # odysseus chromadb
+      - "127.0.0.1:8091:80" # odysseus ntfy
+      - "8888:8888/tcp" # HTTP proxy
+      - "8388:8388/tcp" # Shadowsocks
+      - "8388:8388/udp"
+    volumes:
+      - gluetun-data:/gluetun
+    networks:
+      - proxy
+
+volumes:
+  gluetun-data:
+
+networks:
+  proxy:
+    external: true

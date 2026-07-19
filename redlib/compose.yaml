@@ -1,0 +1,17 @@
+services:
+  redlib:
+    image: quay.io/redlib/redlib:sha-a4d36e9
+    restart: unless-stopped
+    network_mode: "container:gluetun"
+    user: nobody
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - REDLIB_ROBOTS_DISABLE_INDEXING=on
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "--tries=1", "http://localhost:8080/settings"]
+      interval: 5m
+      timeout: 3s

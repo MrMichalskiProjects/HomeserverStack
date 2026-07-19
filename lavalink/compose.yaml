@@ -1,0 +1,21 @@
+services:
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4.2.2
+    restart: unless-stopped
+    ports:
+      - "2333:2333"
+    environment:
+      _JAVA_OPTIONS: -Xmx1G
+      LAVALINK_SERVER_PASSWORD: ${LAVALINK_PASSWORD}
+    volumes:
+      - ./application.yml:/opt/Lavalink/application.yml:ro
+      - plugins:/opt/Lavalink/plugins
+    networks:
+      - proxy
+
+volumes:
+  plugins:
+
+networks:
+  proxy:
+    external: true

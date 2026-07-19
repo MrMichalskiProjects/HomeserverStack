@@ -1,0 +1,15 @@
+services:
+  kiwix:
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
+    restart: unless-stopped
+    command: '*.zim'
+    ports:
+      - "8085:8080"
+    volumes:
+      - ./zim:/data:ro
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true

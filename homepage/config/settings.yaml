@@ -1,0 +1,19 @@
+title: YOUR-HOSTNAME
+theme: dark
+color: slate
+headerStyle: clean
+hideVersion: true
+
+layout:
+  Files & sync:
+    style: row
+    columns: 4
+  Frontends:
+    style: row
+    columns: 4
+  Apps:
+    style: row
+    columns: 4
+  Infra:
+    style: row
+    columns: 4

@@ -1,0 +1,163 @@
+# Architecture
+
+One Linux host runs ~18 docker-compose **stacks** — one directory per stack,
+each self-contained (`compose.yaml` + configs + gitignored `.env`), all
+orchestrated by `homeserver.sh`. The repo is edited on a laptop and rsync'd
+to `/opt/homeserver` on the server (README steps 1–4); the server never needs
+git.
+
+## Traffic map
+
+```
+                          INTERNET
+                             │
+              router forwards: 80, 443, 51820/udp,
+                    5223, 5443 (, 22000)
+                             │
+        ┌────────────────────┼───────────────────────┐
+        │ 80/443             │ 51820/udp             │ 5223 / 5443
+   ┌────▼─────┐        ┌─────▼──────┐          ┌─────▼──────┐
+   │  nginx   │        │ wireguard  │          │  simplex   │
+   │ (proxy)  │        │ (inbound   │          │ SMP + XFTP │
+   └────┬─────┘        │  VPN)      │          │ (own TLS)  │
+        │ proxy net    └────────────┘          └────────────┘
+        │ 172.30.0.0/16
+  ┌─────┴──────────────────────────────────────────┐
+  │ homepage · authelia · nextcloud · syncthing ·  │
+  │ invidious · kiwix · plik · lavalink · beszel · │
+  │ uptime-kuma · portainer · wg-UI · gluetun ─────┼── Mullvad ──▶ internet
+  │                                │ shared netns  │   (egress)
+  │                                ├ searxng       │
+  │                                ├ redlib        │
+  │                                └ odysseus (×3) │
+  └────────────────────────────────────────────────┘
+   blocky (53/4000) answers the LAN directly — never forwarded
+```
+
+Two ways in, by design:
+
+- **LAN**: `http://192.168.1.100:<port>` — every stack publishes a plain HTTP
+  port, no login gate. This is the fallback when nginx is down and the whole
+  interface when `PROXY=none` is set in the root `.env` (homeserver.sh then
+  skips the nginx stack entirely).
+- **Internet**: `https://<sub>.example.com` through nginx — TLS, one wildcard
+  cert, and Authelia in front of everything that lacks its own login.
+
+Two services sit **outside** nginx on purpose: WireGuard and the SimpleX
+relays authenticate cryptographically at the protocol level, speak their own
+TLS/UDP, and gain nothing from an HTTP proxy (details in their docs).
+
+## The `proxy` network
+
+All HTTP stacks join one external docker network, `proxy` (`172.30.0.0/16`,
+created by `homeserver.sh up` if missing). nginx reaches each app by its
+**compose service name** (`http://nextcloud:80`, `http://authelia:9091`)
+via Docker's embedded DNS at `127.0.0.11`. No stack sets `container_name` —
+service names are the contract. Exceptions:
+
+- **gluetun** pins `container_name: gluetun` because other stacks join its
+  network *namespace* by that name (see below) — nginx reaches the tenants as
+  `gluetun:<port>`.
+- **nextcloud** is the only multi-network stack: the app container sits on
+  `default` (to reach its db/redis) *and* `proxy`; db/redis never touch
+  `proxy`.
+
+## Egress: two paths out
+
+Most stacks egress directly through the home connection (Invidious and
+Lavalink *must* — YouTube blocks VPN IPs, and inbound hosting needs the home
+IP anyway). SearXNG, Redlib and all three Odysseus containers instead run
+inside **gluetun's network namespace** (`network_mode: "container:gluetun"`):
+they share its Mullvad tunnel and its kill switch — tunnel down means *no*
+traffic, never a leak through the home IP. Consequences that follow from
+shared-namespace mechanics:
+
+- their published LAN ports live in `vpn/compose.yaml` (a container without
+  its own network namespace cannot publish ports);
+- inside the namespace they are all `localhost` to each other, so each needs
+  a unique port (redlib 8080, searxng 8082, odysseus 7000/8000/80);
+- the `vpn` stack must start first (`STACKS` order) and the tenants need a
+  restart whenever the gluetun container is recreated.
+
+## Domain privacy & TLS
+
+The design goal: **an IP scanner must never learn the domain.**
+
+- nginx serves real vhosts only when the client sends a known hostname (SNI).
+  The `default_server` catch-alls answer the bare IP with `return 444`
+  (connection dropped) and present a self-signed **snakeoil cert with
+  `CN=none`** — the real wildcard cert, which would name the domain, is never
+  shown. Every catch-all hit lands in `scanners.log` → instant fail2ban ban.
+- The wildcard certificate (`nginx/certs/fullchain.pem` + `privkey.pem`,
+  gitignored) is user-supplied — there is **no ACME client** in the stack.
+  nginx reloads every 6 h, so renewals are just overwriting two files.
+- The SimpleX relays speak raw TLS on their own ports, so the same leak
+  exists there — closed by re-issuing their certs with `CN=none` post-init
+  (their clients pin fingerprints and ignore names; see [simplex.md](simplex.md)).
+- Every vhost sends `X-Robots-Tag: noindex, nofollow`.
+
+## Auth tiers
+
+| Tier | Services | Mechanism |
+|---|---|---|
+| Authelia-gated (no own login) | homepage (root domain), invidious, redlib, searx, kiwix | nginx `auth_request` → Authelia session (see [authelia.md](authelia.md)) |
+| Authelia **and** own login | wireguard dashboard, portainer | both, layered |
+| Own login only | nextcloud, syncthing, odysseus, plik*, lavalink, beszel, uptime-kuma, auth itself | app-level |
+| LAN-only, no auth | blocky (DNS), gluetun proxies (8888/8388) | never forwarded on the router |
+| Protocol-level crypto | wireguard (51820), simplex (5223/5443) | keys / fingerprints + passwords in addresses |
+
+\* plik runs with accounts disabled — anonymous by design, bounded by TTL
+and size caps ([plik.md](plik.md)).
+
+The LAN ports bypass all gates — the router's forwarding list is the actual
+perimeter.
+
+## Placeholders & the swap convention
+
+Tracked files never contain real values. Literals `example.com`,
+`YOUR-HOSTNAME`, `192.168.1.100`/`192.168.1.0/24` and `Etc/UTC` are written
+everywhere (configs, compose files, these docs) and replaced once by the
+README step-1 `swap()` sed. Real secrets live in per-stack **gitignored
+`.env`** files which `docker compose` auto-loads from the project directory;
+tracked configs only ever reference `${VARS}`. The root `.env`
+(DOMAIN/TZ/LAN_IP/PROXY) is read by `homeserver.sh` alone.
+
+## homeserver.sh
+
+A ~50-line dispatcher: `./homeserver.sh <up|down|pull|restart|ps|logs|config>
+[stack…]`. Every command loops over `STACKS` (or the given subset) and runs
+`docker compose --project-directory <stack> …` — that flag is what makes each
+stack's own `.env` apply. Points that matter:
+
+- `STACKS` order: `vpn` first (netns dependency), `nginx` prepended only when
+  `PROXY=nginx`.
+- `odysseus` is the one **built** stack (`up -d --build`, `pull` becomes
+  `build --pull`) — it's a patched upstream clone, not an image.
+- `up` creates the `proxy` network on demand.
+
+## State, backups, updates
+
+- **Named volumes** (under `/var/lib/docker/volumes/`): `nextcloud_nextcloud`,
+  `nextcloud_db`, `invidious_postgresdata`, `plik_plik-files`,
+  `uptime-kuma_kuma-data`, `portainer_portainer-data`. **Bind dirs**:
+  `syncthing/data`,
+  `authelia/config` (sqlite lands there), `beszel/beszel_data`,
+  `simplex/smp` + `simplex/xftp` (server identity — irreplaceable),
+  `wireguard/config` + `wireguard/data` (peer keys). Back these up; never
+  `rsync --delete` over the bind dirs.
+- **Images are pinned to exact versions** — updates are deliberate: bump the
+  tag in the stack's compose.yaml, `./homeserver.sh pull <stack> && up
+  <stack>`. Stateful caveats: Nextcloud upgrades one major at a time,
+  Postgres/MariaDB stay on their majors, Syncthing is held on 1.x
+  intentionally.
+
+## Failure modes worth knowing
+
+- **Authelia down** → every gated vhost 500s (the `auth_request` subrequest
+  fails). Ungated services keep working.
+- **Blocky down** → the whole LAN "loses internet" (it's the DHCP-advertised
+  DNS). The Uptime-Kuma DNS monitor is the alarm; `./homeserver.sh restart
+  blocky` the fix.
+- **gluetun down/recreated** → searxng/redlib/odysseus unreachable (they
+  live in its namespace) until it's back *and* they're restarted.
+- **nginx down** → LAN ports still work (that's why they exist).

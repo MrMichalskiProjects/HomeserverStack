@@ -1,0 +1,63 @@
+- Files & sync:
+    - Nextcloud:
+        icon: /icons/nextcloud.png
+        href: https://nextcloud.example.com
+        description: Files, calendar, contacts
+    - Plik:
+        icon: /icons/upload.svg
+        href: https://plik.example.com
+        description: Temporary file sharing
+    - Syncthing:
+        icon: /icons/syncthing.png
+        href: https://syncthing.example.com
+        description: Folder sync
+
+- Frontends:
+    - Invidious:
+        icon: /icons/invidious.png
+        href: https://invidious.example.com
+        description: YouTube frontend
+    - Redlib:
+        icon: /icons/redlib.png
+        href: https://redlib.example.com
+        description: Reddit frontend
+    - SearXNG:
+        icon: /icons/searxng.png
+        href: https://searx.example.com
+        description: Meta search engine
+    - Kiwix:
+        icon: /icons/kiwix.png
+        href: https://kiwix.example.com
+        description: Offline wiki library
+
+- Apps:
+    - Odysseus:
+        icon: /icons/crystal-ball.svg
+        href: https://odysseus.example.com
+        description: AI workspace
+    - Lavalink:
+        icon: /icons/music.svg
+        href: https://lavalink.example.com
+        description: Audio node for Discord bots (API only)
+
+- Infra:
+    - Uptime Kuma:
+        icon: /icons/uptime-kuma.png
+        href: https://uptime.example.com
+        description: Uptime monitoring & alerts
+    - Beszel:
+        icon: /icons/beszel.png
+        href: https://beszel.example.com
+        description: Container monitoring
+    - Portainer:
+        icon: /icons/portainer.png
+        href: https://portainer.example.com
+        description: Container management
+    - WireGuard:
+        icon: /icons/wireguard.png
+        href: https://wg.example.com
+        description: VPN & Mullvad uplinks
+    - Authelia:
+        icon: /icons/authelia.png
+        href: https://auth.example.com
+        description: Login gate for this page & frontends
