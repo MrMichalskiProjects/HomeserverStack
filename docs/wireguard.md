@@ -42,12 +42,26 @@ read-only-mounted `wg-rules.sh`, which is idempotent in both directions
    whichever way they leave.
 2. `ip rule pref 98/99`: group peers (`10.8.0.128/25`) still reach other VPN
    peers, the LAN, and the docker subnet via the main table — delete these
-   three lines for Mullvad-only purism.
+   three lines for Mullvad-only purism. The LAN one reads `$LAN_SUBNET` from
+   the container environment (compose passes it through from the root `.env`);
+   the script aborts if it is unset, which fails the interface bring-up rather
+   than guessing a subnet and quietly tunnelling LAN traffic.
 3. Per group: `ip rule pref 100 from 10.8.0.X/27 lookup 5N`, then
    `pref 101 … blackhole`. Traffic tries the group's table first; if the
    uplink is missing or down (its routes absent), the packet falls through to
    the **blackhole** — a group never leaks out through the home IP. All four
    groups are pre-wired even if only wg1 exists.
+
+`$LAN_SUBNET` reaching the script depends on the dashboard handing the
+container environment down to `wg-quick`, which spawns `PostUp`. If it ever
+doesn't, the failure is loud and total: `LAN_SUBNET not set in the wireguard
+container environment` in the logs, `PostUp` exits non-zero, and `wg-quick`
+aborts the whole interface — wg0 simply never comes up. Confirm the value is
+visible from inside before relying on it:
+
+```sh
+docker compose --project-directory wireguard exec wireguard printenv LAN_SUBNET
+```
 
 Fail-closed test: `wg-quick down wg1` inside the container → group-1 peers
 lose internet (home peers and other groups unaffected); `up wg1` restores.

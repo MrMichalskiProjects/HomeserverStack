@@ -6,7 +6,7 @@ services:
       # everything here is baked into ./smp/config on the FIRST start only —
       # change later by editing smp-server.ini (wiping ./smp = new identity,
       # every contact would have to re-add the server)
-      ADDR: smp.example.com
+      ADDR: smp.${DOMAIN}
       # queue-creation password; becomes part of the server address, so:
       # printable ASCII without whitespace, '@', ':' or '/'
       PASS: ${SMP_PASSWORD:?set SMP_PASSWORD in simplex/.env}
@@ -22,7 +22,7 @@ services:
     restart: unless-stopped
     environment:
       # baked in, like one above
-      ADDR: xftp.example.com
+      ADDR: xftp.${DOMAIN}
       QUOTA: 20gb
       PASS: ${XFTP_PASSWORD:?set XFTP_PASSWORD in simplex/.env}
     ports:

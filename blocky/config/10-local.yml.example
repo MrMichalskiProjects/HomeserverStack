@@ -1,0 +1,8 @@
+# Copy to 10-local.yml (gitignored). Blocky has no env-var substitution, so
+# keep these in step with SERVER_HOSTNAME / LAN_IP in the root .env by hand.
+customDNS:
+  customTTL: 1h
+  mapping:
+    YOUR-HOSTNAME.lan: 192.168.1.100
+    # split-DNS, for routers without NAT loopback - see README, Blocky step 4
+    #example.com: 192.168.1.100

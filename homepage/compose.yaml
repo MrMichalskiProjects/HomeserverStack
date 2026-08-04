@@ -9,7 +9,10 @@ services:
       # served at /icons/<file> — referenced by config/services.yaml
       - ./icons:/app/public/icons:ro
     environment:
-      HOMEPAGE_ALLOWED_HOSTS: example.com,192.168.1.100:8086
+      HOMEPAGE_ALLOWED_HOSTS: ${DOMAIN},${LAN_IP}:8086
+      # substituted into config/*.yaml as {{HOMEPAGE_VAR_NAME}}
+      HOMEPAGE_VAR_DOMAIN: ${DOMAIN}
+      HOMEPAGE_VAR_HOSTNAME: ${SERVER_HOSTNAME}
       LOG_TARGETS: stdout
     networks:
       - proxy

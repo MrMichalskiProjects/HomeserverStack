@@ -12,12 +12,12 @@ services:
       MYSQL_USER: nextcloud
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       REDIS_HOST: redis
-      NEXTCLOUD_TRUSTED_DOMAINS: nextcloud.example.com 192.168.1.100
+      NEXTCLOUD_TRUSTED_DOMAINS: nextcloud.${DOMAIN} ${LAN_IP}
       TRUSTED_PROXIES: 172.30.0.0/16
       OVERWRITEPROTOCOL: https
-      OVERWRITEHOST: nextcloud.example.com
+      OVERWRITEHOST: nextcloud.${DOMAIN}
       OVERWRITECONDADDR: ^172\.30\..*
-      OVERWRITECLIURL: https://nextcloud.example.com
+      OVERWRITECLIURL: https://nextcloud.${DOMAIN}
       PHP_UPLOAD_LIMIT: 100G
       PHP_MEMORY_LIMIT: 1G
     depends_on:

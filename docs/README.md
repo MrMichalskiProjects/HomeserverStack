@@ -6,9 +6,10 @@ component works, how they fit together, and why the non-obvious parts look
 the way they do. Read [architecture.md](architecture.md) first — every
 component doc assumes it.
 
-Placeholders (`example.com`, `YOUR-HOSTNAME`, `192.168.1.100`) appear here
-too; the step-1 `swap` sed from the README rewrites these docs along with the
-configs.
+Placeholders (`example.com`, `YOUR-HOSTNAME`, `192.168.1.100`) appear
+throughout as illustration. They are **not** substituted anywhere: the real
+values live in the root `.env` and reach the configs on their own - see
+[architecture.md](architecture.md#where-the-host-specific-values-live).
 
 ## Index
 

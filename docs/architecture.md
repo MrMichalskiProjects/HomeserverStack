@@ -112,28 +112,52 @@ and size caps ([plik.md](plik.md)).
 The LAN ports bypass all gates — the router's forwarding list is the actual
 perimeter.
 
-## Placeholders & the swap convention
+## Where the host-specific values live
 
-Tracked files never contain real values. Literals `example.com`,
-`YOUR-HOSTNAME`, `192.168.1.100`/`192.168.1.0/24` and `Etc/UTC` are written
-everywhere (configs, compose files, these docs) and replaced once by the
-README step-1 `swap()` sed. Real secrets live in per-stack **gitignored
-`.env`** files which `docker compose` auto-loads from the project directory;
-tracked configs only ever reference `${VARS}`. The root `.env`
-(DOMAIN/TZ/LAN_IP/PROXY) is read by `homeserver.sh` alone.
+Tracked files never contain real values. Everything host-specific comes from
+the **root `.env`** (`DOMAIN`, `TZ`, `SERVER_HOSTNAME`, `LAN_IP`,
+`LAN_SUBNET`, plus `PROXY` for `homeserver.sh` itself). `homeserver.sh` passes
+it to every stack ahead of the stack's own file — `docker compose --env-file
+./.env --env-file <stack>/.env` — so `${DOMAIN}` and friends resolve in every
+`compose.yaml`, and the per-stack `.env` (real secrets, gitignored) still wins
+where it sets the same key. The shell environment outranks both, which is
+Compose's own precedence rule, not something this repo adds.
+
+Config files that compose does not interpolate reach the same values through
+whatever their own app provides:
+
+| File | Mechanism |
+|---|---|
+| `nginx/templates/*.conf.template` | the nginx image's `envsubst` entrypoint step, output to `conf.d/` on a tmpfs; `NGINX_ENVSUBST_FILTER` limits it to `DOMAIN`/`LAN_IP` so nginx's own `$host`, `$scheme` … survive |
+| `authelia/config/configuration.yml` | Authelia's Go-template filter, `{{ env "DOMAIN" }}`, enabled with `X_AUTHELIA_CONFIG_FILTERS=template` |
+| `homepage/config/*.yaml` | homepage's own `{{HOMEPAGE_VAR_*}}` substitution, fed by `HOMEPAGE_VAR_DOMAIN`/`HOMEPAGE_VAR_HOSTNAME` |
+| `wireguard/wg-rules.sh` | plain shell, reads `$LAN_SUBNET` from the container environment |
+
+The one exception is **blocky**, which has no variable substitution at all.
+Its config is therefore a folder that blocky merges in lexical order: tracked
+`config/00-base.yml` holds everything generic, gitignored
+`config/10-local.yml` (with a `.example` beside it) holds the LAN records that
+name this machine. The docs and the `.example` files still say `example.com`
+and `192.168.1.100` — as illustration only; nothing rewrites them any more.
 
 ## homeserver.sh
 
-A ~50-line dispatcher: `./homeserver.sh <up|down|pull|restart|ps|logs|config>
+A ~60-line dispatcher: `./homeserver.sh <up|down|pull|restart|ps|logs|config>
 [stack…]`. Every command loops over `STACKS` (or the given subset) and runs
-`docker compose --project-directory <stack> …` — that flag is what makes each
-stack's own `.env` apply. Points that matter:
+`docker compose --project-directory <stack> --env-file ./.env [--env-file
+<stack>/.env] …`. Because the explicit `--env-file` flags replace Compose's
+automatic `.env` discovery, the stack's own file has to be listed too — and
+being listed *last* is what keeps it overriding the root one. Points that
+matter:
 
 - `STACKS` order: `vpn` first (netns dependency), `nginx` prepended only when
   `PROXY=nginx`.
 - `odysseus` is the one **built** stack (`up -d --build`, `pull` becomes
   `build --pull`) — it's a patched upstream clone, not an image.
 - `up` creates the `proxy` network on demand.
+- Run stacks through the script, not `cd <stack> && docker compose up`: the
+  bare form sees only the stack's own `.env`, so every `${DOMAIN}` would come
+  up empty.
 
 ## State, backups, updates
 

@@ -37,12 +37,7 @@ blocking:
 caching:
   minTime: 5m
   prefetching: true
-  
-customDNS:
-  customTTL: 1h
-  mapping:
-    YOUR-HOSTNAME.lan: 192.168.1.100
-    
+
 ports:
   dns: 53
   http: 4000

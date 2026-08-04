@@ -10,6 +10,8 @@
 # All four groups are pre-wired: a group whose wgN uplink is missing or down
 # hits the blackhole rule — fail closed, never out through the home IP.
 set -e
+: "${LAN_SUBNET:?LAN_SUBNET not set in the wireguard container environment}"
+
 case "${1:-}" in
   up)   r=add; i=-A ;;
   down) r=del; i=-D ;;
@@ -24,7 +26,7 @@ done
 # LAN / docker / VPN-peer subnets stay direct for Mullvad groups —
 # delete these three if the groups must be Mullvad-only
 ip rule "$r" from 10.8.0.128/25 to 10.8.0.0/24 lookup main pref 98
-ip rule "$r" from 10.8.0.128/25 to 192.168.1.0/24 lookup main pref 99
+ip rule "$r" from 10.8.0.128/25 to "$LAN_SUBNET" lookup main pref 99
 ip rule "$r" from 10.8.0.128/25 to 172.30.0.0/16 lookup main pref 99
 
 # each group: its uplink's table, else the blackhole

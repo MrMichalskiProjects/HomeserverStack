@@ -13,8 +13,8 @@ restart:
 - `services.yaml` — the tiles (groups → name/icon/href/description). This
   file *is* the dashboard. The "(gated)" group mirrors which services have no
   login of their own.
-- `settings.yaml` — title (`YOUR-HOSTNAME`, swapped in step 1), dark theme,
-  group layout. Group names here must match `services.yaml` exactly.
+- `settings.yaml` — title (`{{HOMEPAGE_VAR_HOSTNAME}}`), dark theme, group
+  layout. Group names here must match `services.yaml` exactly.
 - `widgets.yaml` — header row: a search box submitting to the local SearXNG
   (same Authelia session, so no login hop; search *suggestions* are
   deliberately off — they'd be a cross-origin browser fetch that CORS
@@ -37,12 +37,16 @@ theme). Adding a tile: entry in `services.yaml` + drop a PNG here
 
 ## The two compose gotchas
 
-- `HOMEPAGE_ALLOWED_HOSTS: example.com,192.168.1.100:8086` — a Host-header
-  allowlist; any other `Host:` gets HTTP 400. nginx forwards
-  `Host: example.com`; direct LAN access arrives as IP:port. `localhost:3000`
-  is always implicitly allowed, which is what the image's **built-in
-  healthcheck** relies on. If the domain or LAN IP ever changes, this value
-  must be re-swapped too.
+- `HOMEPAGE_ALLOWED_HOSTS: ${DOMAIN},${LAN_IP}:8086` — a Host-header
+  allowlist; any other `Host:` gets HTTP 400. nginx forwards `Host: <domain>`;
+  direct LAN access arrives as IP:port. `localhost:3000` is always implicitly
+  allowed, which is what the image's **built-in healthcheck** relies on. Both
+  values come from the root `.env`.
+- `HOMEPAGE_VAR_DOMAIN` / `HOMEPAGE_VAR_HOSTNAME` — homepage substitutes any
+  `HOMEPAGE_VAR_*` variable into the config files wherever
+  `{{HOMEPAGE_VAR_NAME}}` appears, which is how the tile links and the title
+  follow the root `.env`. The prefix is mandatory; a plain `DOMAIN` would be
+  ignored.
 - `LOG_TARGETS: stdout` — otherwise homepage writes a logfile *into the
   tracked config dir* (`config/logs/`, gitignored defensively anyway). With
   it, `./homeserver.sh logs homepage` shows everything and the stack holds

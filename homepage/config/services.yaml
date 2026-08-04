@@ -1,63 +1,63 @@
 - Files & sync:
     - Nextcloud:
         icon: /icons/nextcloud.png
-        href: https://nextcloud.example.com
+        href: https://nextcloud.{{HOMEPAGE_VAR_DOMAIN}}
         description: Files, calendar, contacts
     - Plik:
         icon: /icons/upload.svg
-        href: https://plik.example.com
+        href: https://plik.{{HOMEPAGE_VAR_DOMAIN}}
         description: Temporary file sharing
     - Syncthing:
         icon: /icons/syncthing.png
-        href: https://syncthing.example.com
+        href: https://syncthing.{{HOMEPAGE_VAR_DOMAIN}}
         description: Folder sync
 
 - Frontends:
     - Invidious:
         icon: /icons/invidious.png
-        href: https://invidious.example.com
+        href: https://invidious.{{HOMEPAGE_VAR_DOMAIN}}
         description: YouTube frontend
     - Redlib:
         icon: /icons/redlib.png
-        href: https://redlib.example.com
+        href: https://redlib.{{HOMEPAGE_VAR_DOMAIN}}
         description: Reddit frontend
     - SearXNG:
         icon: /icons/searxng.png
-        href: https://searx.example.com
+        href: https://searx.{{HOMEPAGE_VAR_DOMAIN}}
         description: Meta search engine
     - Kiwix:
         icon: /icons/kiwix.png
-        href: https://kiwix.example.com
+        href: https://kiwix.{{HOMEPAGE_VAR_DOMAIN}}
         description: Offline wiki library
 
 - Apps:
     - Odysseus:
         icon: /icons/crystal-ball.svg
-        href: https://odysseus.example.com
+        href: https://odysseus.{{HOMEPAGE_VAR_DOMAIN}}
         description: AI workspace
     - Lavalink:
         icon: /icons/music.svg
-        href: https://lavalink.example.com
+        href: https://lavalink.{{HOMEPAGE_VAR_DOMAIN}}
         description: Audio node for Discord bots (API only)
 
 - Infra:
     - Uptime Kuma:
         icon: /icons/uptime-kuma.png
-        href: https://uptime.example.com
+        href: https://uptime.{{HOMEPAGE_VAR_DOMAIN}}
         description: Uptime monitoring & alerts
     - Beszel:
         icon: /icons/beszel.png
-        href: https://beszel.example.com
+        href: https://beszel.{{HOMEPAGE_VAR_DOMAIN}}
         description: Container monitoring
     - Portainer:
         icon: /icons/portainer.png
-        href: https://portainer.example.com
+        href: https://portainer.{{HOMEPAGE_VAR_DOMAIN}}
         description: Container management
     - WireGuard:
         icon: /icons/wireguard.png
-        href: https://wg.example.com
+        href: https://wg.{{HOMEPAGE_VAR_DOMAIN}}
         description: VPN & Mullvad uplinks
     - Authelia:
         icon: /icons/authelia.png
-        href: https://auth.example.com
+        href: https://auth.{{HOMEPAGE_VAR_DOMAIN}}
         description: Login gate for this page & frontends

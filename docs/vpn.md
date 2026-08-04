@@ -5,7 +5,10 @@ tunnel and acts as the network container for everything that must egress
 through it. Credentials (the `[Interface] PrivateKey` + `Address` from a
 Mullvad WireGuard config) live in `vpn/.env`; endpoint and server public key
 are *not* needed — gluetun ships Mullvad's relay list, filtered with
-`SERVER_COUNTRIES=` / `SERVER_CITIES=`.
+`SERVER_COUNTRIES=` / `SERVER_CITIES=`. `TZ` and `FIREWALL_OUTBOUND_SUBNETS`
+sit in `compose.yaml` instead, built from `TZ` and `LAN_SUBNET` in the root
+`.env` — a value set in both places resolves to the `compose.yaml` one, since
+`environment:` outranks `env_file:`.
 
 ## The shared-namespace pattern (the complex part)
 

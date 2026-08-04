@@ -6,5 +6,7 @@ services:
       - "53:53/tcp"
       - "53:53/udp"
       - "4000:4000"
+    environment:
+      BLOCKY_CONFIG_FILE: /app/config  # a folder: blocky merges every *.yml
     volumes:
-      - ./config.yml:/app/config.yml:ro
+      - ./config:/app/config:ro

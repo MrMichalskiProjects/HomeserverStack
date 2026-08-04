@@ -1,12 +1,12 @@
 services:
   syncthing:
     image: syncthing/syncthing:2.1.2
-    hostname: YOUR-HOSTNAME
+    hostname: ${SERVER_HOSTNAME}
     restart: unless-stopped
     environment:
       PUID: "1000"
       PGID: "1000"  
-      TZ: Etc/UTC
+      TZ: ${TZ}
     volumes:
       - ./data:/var/syncthing
     ports:

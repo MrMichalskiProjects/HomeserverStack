@@ -6,7 +6,7 @@ services:
     volumes:
       - ./config:/etc/searxng
     environment:
-      - SEARXNG_BASE_URL=https://searx.example.com/
+      - SEARXNG_BASE_URL=https://searx.${DOMAIN}/
       - SEARXNG_SECRET=${SEARXNG_SECRET}
       - GRANIAN_PORT=8082
     cap_drop:

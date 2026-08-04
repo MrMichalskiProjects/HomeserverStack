@@ -64,11 +64,14 @@ files stay behind as orphans; wipe `plik_plik-files` too when that happens.
 | `odysseus/data` | odysseus | `app.db` (SQLite), `ssh/` key, `huggingface/` model cache, `local/` pip installs | App state gone; model cache is a large re-download |
 | `odysseus/logs` | odysseus | App logs | Harmless |
 
-Read-only config mounts (`blocky/config.yml`, `plik/plikd.cfg`,
-`lavalink/application.yml`, `nginx/conf.d`, `nginx/snippets`,
+Read-only config mounts (`blocky/config`, `plik/plikd.cfg`,
+`lavalink/application.yml`, `nginx/templates`, `nginx/snippets`,
 `homepage/config/*.yaml`, `homepage/icons`, `invidious/config/sql`,
 `invidious/docker`, `wireguard/wg-rules.sh`) are repo files, not state - never
-delete them to "reset" anything. Blocky itself keeps nothing on disk: its
+delete them to "reset" anything. Two of them are gitignored rather than
+tracked and belong in your backup: `blocky/config/10-local.yml` and
+`authelia/config/users_database.yml`. nginx's `/etc/nginx/conf.d` is a tmpfs
+holding the rendered templates - disposable by design, re-created at start. Blocky itself keeps nothing on disk: its
 cache is in memory and the query log is off, so restarting it *is* the reset.
 
 ## Outside Docker

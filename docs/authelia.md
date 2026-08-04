@@ -15,8 +15,10 @@ Gated vhosts carry two includes:
 2. `snippets/authelia-authrequest.conf` (inside `location /`) fires
    `auth_request /internal/authelia/authz;` before proxying. Authelia answers
    200 (allowed) or 401. On 401, `error_page 401 =302
-   https://auth.example.com/?rd=<original url>` bounces the browser to the
-   login portal, which redirects back after login. On 200, the response
+   $authelia_url/?rd=<original url>` bounces the browser to the login portal,
+   which redirects back after login. `$authelia_url` is an nginx variable set
+   by a `map` in `00-defaults` — snippets are mounted as-is and never get
+   `envsubst`, so this is how the domain reaches them. On 200, the response
    headers `Remote-User/-Groups/-Name/-Email` are copied onto the proxied
    request — apps can consume them, none currently do.
 
@@ -27,6 +29,13 @@ working.
 ## Configuration model
 
 `authelia/config/configuration.yml` is **tracked** — it holds no secrets.
+The domain appears in it as `{{ env "DOMAIN" }}`, which works because
+compose sets `X_AUTHELIA_CONFIG_FILTERS: template`: that switches on
+Authelia's Go-template filter, which runs over the file before it is parsed.
+Without that variable the braces would be read as literal text and every
+domain check would fail, so the two belong together. (`expand-env`, the older
+`${VAR}` filter, is deprecated upstream — don't reach for it.)
+
 The three secrets arrive as env vars from the gitignored `authelia/.env`
 (template: `authelia/.env.example`), which compose maps onto Authelia's own
 `AUTHELIA_*` variables. Generate each with `openssl rand -hex 32`; they are

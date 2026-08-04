@@ -26,12 +26,21 @@ abused for DNS amplification within hours.
 
 ## Custom DNS
 
-- `YOUR-HOSTNAME.lan → 192.168.1.100` — the server by name.
+These records name this machine, so they are **not** in the tracked config.
+Blocky is the one service here with no environment-variable substitution of
+any kind, so `--config` points at the `config/` *folder* instead of a single
+file: blocky loads every `*.yml` in it in lexical order and merges them, later
+files winning. Tracked `00-base.yml` holds everything generic; gitignored
+`10-local.yml` (copy it from `10-local.yml.example`) holds just this:
+
+- `YOUR-HOSTNAME.lan → 192.168.1.100` — the server by name. Keep it in step
+  with `SERVER_HOSTNAME` and `LAN_IP` in the root `.env` by hand; nothing
+  cross-checks them.
 - **Split-DNS** (commented out): `example.com → 192.168.1.100` maps the
   public domain *and all subdomains* straight to the server for LAN clients.
-  Uncomment after the domain swap if the router lacks NAT loopback (symptom:
-  `https://example.com` works from outside but not from the LAN) — traffic
-  then stays local instead of going out and back through the router.
+  Uncomment if the router lacks NAT loopback (symptom: `https://example.com`
+  works from outside but not from the LAN) — traffic then stays local instead
+  of going out and back through the router.
 - A `conditional` block (commented) can forward router-managed zones
   (`.lan`, reverse lookups) to the router.
 

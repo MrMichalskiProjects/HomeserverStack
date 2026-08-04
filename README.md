@@ -51,9 +51,10 @@ The repo deliberately excludes two kinds of files:
   git -C odysseus apply ../odysseus-mullvad.patch
   ```
 
-- **Secrets** - every `.env` (root, authelia, searxng, nextcloud, invidious,
-  vpn, wireguard, lavalink, beszel, odysseus, simplex) plus
-  `authelia/config/users_database.yml`,
+- **Secrets** - every `.env` (root, authelia, searxng,
+  nextcloud, invidious, vpn, wireguard, lavalink, beszel, odysseus, simplex)
+  plus `authelia/config/users_database.yml`,
+  `blocky/config/10-local.yml` (has a `.example` beside it),
   `fail2ban/jail.d/homeserver.local` (contains your SSH port) and the
   `wireguard/config/` + `wireguard/data/` dirs (server/uplink/peer keys).
   Restore them from your backup - keep copies in a password manager or
@@ -61,23 +62,44 @@ The repo deliberately excludes two kinds of files:
 
 ### 1. Set your real values
 
-Tracked files ship with placeholders / neutral defaults. Swap each for your
-real value in one go (examples on the right - use your own):
-
 ```sh
 cd ~/HomeserverStack
-swap() { grep -rl "$1" --exclude-dir=odysseus --exclude-dir=.git . | xargs -r sed -i "s|$1|$2|g"; }
-swap 'example\.com'  'YOURDOMAIN.TLD'
-swap 'YOUR-HOSTNAME' 'myserver'
-swap 'Etc/UTC'       'Europe/Berlin'
-sed -i 's/example\.com/YOURDOMAIN.TLD/g' odysseus/.env
+cp .env.example .env
+$EDITOR .env
 ```
 
-- `192.168.1.100` / `192.168.1.0/24` are the server's LAN IP and subnet
-  everywhere - if yours differ, swap them the same way.
+| Variable | What it is | Example |
+| ----------------- | ----------------------------- | ---------------- |
+| `DOMAIN` | your wildcard domain | `YOURDOMAIN.TLD` |
+| `TZ` | container timezone | `Europe/Berlin` |
+| `SERVER_HOSTNAME` | this machine's short name | `myserver` |
+| `LAN_IP` | the server's LAN address | `192.168.1.100` |
+| `LAN_SUBNET` | the LAN it sits on | `192.168.1.0/24` |
 
-(`--exclude-dir=odysseus` protects the upstream clone; only our `odysseus/.env`
-needs the swap.)
+`homeserver.sh` hands this file to every stack (`docker compose --env-file
+./.env --env-file <stack>/.env …`), and each service picks the values up its
+own way - no file needs editing by hand:
+
+- **compose files** substitute `${DOMAIN}`, `${TZ}`, `${LAN_IP}` … directly
+- **nginx** renders `templates/*.conf.template` -> `conf.d/` through the
+  image's built-in `envsubst` step on every start
+- **Authelia** expands `{{ env "DOMAIN" }}` in `config/configuration.yml`
+  (enabled by `X_AUTHELIA_CONFIG_FILTERS=template`)
+- **homepage** expands `{{HOMEPAGE_VAR_DOMAIN}}` / `{{HOMEPAGE_VAR_HOSTNAME}}`
+  in `config/*.yaml`
+
+Two places variables cannot reach, so they are gitignored files you fill in
+once:
+
+```sh
+cp blocky/config/10-local.yml.example blocky/config/10-local.yml
+$EDITOR blocky/config/10-local.yml # blocky has no env vars
+sed -i "s/example\.com/YOURDOMAIN.TLD/g" odysseus/.env # upstream clone
+```
+
+A per-stack `.env` overrides the root one for that stack, and your shell's
+exported environment overrides both - so don't `export TZ` in the shell you
+run `./homeserver.sh` from unless you mean it.
 
 ### 2. Set the Authelia password
 
@@ -106,13 +128,11 @@ COUNTRY-CODE is the two-letter Mullvad exit country for that group, e.g.
 
 Drop your wildcard certificate into `nginx/certs/` as `fullchain.pem` +
 `privkey.pem` (see `nginx/certs/README.md`) - every vhost needs it to start.
+Also generate snakeoil cert as described in README in `nginx/certs/`
 
-Create `simplex/.env` with the two SimpleX passwords (`SMP_PASSWORD=` and
-`XFTP_PASSWORD=` - printable ASCII, no whitespace/`@`/`:`/`/`); compose
-refuses to start the stack without them. Adjust `QUOTA` in
-`simplex/compose.yaml` if 10gb isn't right - it's baked in at first start.
+Adjust `QUOTA` in `simplex/compose.yaml` if 10gb isn't right - it's baked in
+at first start.
 
-Zmienic to z simplexem i dopisac o snakeoil certachdo nginxa
 
 ```sh
 # Kiwix refuses to start with an empty library - grab at least one ZIM first:
@@ -233,8 +253,8 @@ refresh the page; no restart needed.
 - **Zero external requests**: the logos are tracked files served by homepage
   itself - the browser never touches a CDN, like the old static page.
 - `HOMEPAGE_ALLOWED_HOSTS` in `homepage/compose.yaml` is a Host-header
-  allowlist (the domain + `192.168.1.100:8086`); anything else gets a 400.
-  If the domain or LAN IP ever changes, re-swap there too.
+  allowlist (`${DOMAIN},${LAN_IP}:8086`); anything else gets a 400. It follows
+  the root `.env`, as do the tile links via `HOMEPAGE_VAR_DOMAIN`.
 - The tiles are plain links by design. Status dots (`siteMonitor:` per tile,
   probing the internal upstreams) and live per-app widgets (API keys) are
   easy add-ons - see the gethomepage docs.
@@ -257,16 +277,17 @@ DNS amplification within hours. To make the LAN use it:
    up the new lease.
 3. Test from a LAN machine: `nslookup doubleclick.net 192.168.1.100` -> blocked
    (0.0.0.0/NXDOMAIN); any normal domain resolves.
-4. Optional split-DNS: after the domain swap, uncomment the
-   `example.com: 192.168.1.100` line in `blocky/config.yml` - LAN clients then
-   reach the subdomains directly (needed if the router can't do NAT loopback).
+4. Optional split-DNS: uncomment the second mapping line in
+   `blocky/config/10-local.yml` and point your domain at `LAN_IP` - LAN clients
+   then reach the subdomains directly (needed if the router can't do NAT
+   loopback).
 5. Uptime Kuma: add a monitor of type **DNS**, server `192.168.1.100`.
 
 Trade-off to know: every device now depends on the server for DNS - if the
 container is down, the LAN "loses internet" until
 `./homeserver.sh restart blocky` (Beszel tracks only its CPU/RAM; the Kuma
 DNS monitor is what alerts you). Blocklist is StevenBlack's hosts; add more
-URLs under `denylists` in `blocky/config.yml`.
+URLs under `denylists` in `blocky/config/00-base.yml`.
 
 ## Mullvad VPN (gluetun)
 
@@ -351,7 +372,7 @@ Notes:
 - No fail2ban jail for wg0 on purpose: WireGuard never answers strangers, so
   the forwarded 51820/udp is invisible to scanners and there is nothing to ban.
 - Testing from inside the LAN needs NAT loopback on the router - or uncomment
-  the split-DNS line in `blocky/config.yml` (Blocky section, step 4).
+  the split-DNS line in `blocky/config/10-local.yml` (Blocky section, step 4).
 - Verify the exits: a home peer on `https://am.i.mullvad.net/connected` says
   "not connected" + your home IP; a group peer says "connected". Fail-closed
   test: `docker compose --project-directory wireguard exec wireguard
@@ -476,7 +497,7 @@ rsync -avz LOCAL_PATH_TO_CERT SSH_ALIAS:LOCATION_ON_REMOTE_HOST
   `lavalink/application.yml` - if startup logs a dependency error, bump it to
   the latest release. JVM heap is capped at 1 G in `lavalink/compose.yaml`.
 - **Big files (Nextcloud up to 100G, Plik up to 10G)**: handled in
-  `nginx/conf.d/10-services.conf` - `client_max_body_size`, request/response
+  `nginx/templates/10-services.conf.template` - `client_max_body_size`, request/response
   buffering off (bodies stream instead of spooling to the container's disk),
   2 h timeout for Nextcloud's chunk-assembly `MOVE` (it answers only when the
   100G file is assembled) + `PHP_UPLOAD_LIMIT: 100G` in `nextcloud/compose.yaml`.

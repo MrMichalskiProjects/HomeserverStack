@@ -8,6 +8,11 @@ map $http_upgrade $connection_upgrade {
     ''      close;
 }
 
+# snippets/ never gets envsubst, so the domain reaches it as this variable
+map $host $authelia_url {
+    default "https://auth.${DOMAIN}";
+}
+
 server {
     listen 80 default_server;
     server_name _;
@@ -27,6 +32,6 @@ server {
 
 server {
     listen 80;
-    server_name example.com *.example.com;
+    server_name ${DOMAIN} *.${DOMAIN};
     location / { return 301 https://$host$request_uri; }
 }

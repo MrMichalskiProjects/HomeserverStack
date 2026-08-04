@@ -1,6 +1,6 @@
 - search:
     provider: custom
-    url: https://searx.example.com/search?q=
+    url: https://searx.{{HOMEPAGE_VAR_DOMAIN}}/search?q=
     target: _self
     
 - datetime:

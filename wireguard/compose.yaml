@@ -5,11 +5,12 @@ services:
     cap_add:
       - NET_ADMIN
     environment:
-      tz: Etc/UTC
+      tz: ${TZ}
       username: ${WGD_USERNAME}
       password: ${WGD_PASSWORD}
-      public_ip: example.com
-      global_dns: 192.168.1.100
+      public_ip: ${DOMAIN}
+      global_dns: ${LAN_IP}
+      LAN_SUBNET: ${LAN_SUBNET}  # read by wg-rules.sh
       wg_autostart: wg0,wg1
     volumes:
       - ./config:/etc/wireguard

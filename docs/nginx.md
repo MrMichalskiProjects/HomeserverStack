@@ -1,20 +1,38 @@
 # nginx (reverse proxy)
 
 Stock `nginx:1.30.4-alpine` with everything mounted read-only:
-`conf.d/` (two files), `snippets/` (three includes), `certs/`. Only `logs/`
+`templates/` (two files), `snippets/` (three includes), `certs/`. Only `logs/`
 is writable — the bind mount **shadows the image's stdout symlinks**, turning
 access/error logs back into real files so host fail2ban can tail them (side
 effect: `docker compose logs nginx` is quiet; read the files instead).
 
 ## Config layout
 
-- `conf.d/00-defaults.conf` — http-level defaults + the catch-alls.
-- `conf.d/10-services.conf` — every real vhost, split by a comment banner
-  into *gated by Authelia* vs *own login, proxied directly*.
+Files are *templates*, not final config. The image's entrypoint runs
+`envsubst` over `/etc/nginx/templates/*.template` into `/etc/nginx/conf.d/`
+before nginx starts, which is how `${DOMAIN}` from the root `.env` gets in.
+Two consequences worth knowing:
+
+- `conf.d/` is a **tmpfs**, not a bind mount. It has to be writable for the
+  render step (the entrypoint skips silently if it isn't, leaving nginx with
+  no vhosts), and mounting it also drops the image's own `default.conf`,
+  which would otherwise clash with our `default_server`. Nothing there
+  survives a restart — edit `templates/`, then
+  `./homeserver.sh restart nginx`.
+- `NGINX_ENVSUBST_FILTER: "^(DOMAIN|LAN_IP)$"` restricts the substitution to
+  those two names. Without it `envsubst` would also replace any `$var` in the
+  config that happens to match an environment variable — `$host`, `$scheme`
+  and `$request_uri` are only safe because nothing exports those names.
+
+- `templates/00-defaults.conf.template` — http-level defaults + the catch-alls.
+- `templates/10-services.conf.template` — every real vhost, split by a comment
+  banner into *gated by Authelia* vs *own login, proxied directly*.
 - `snippets/proxy.conf` — the standard proxy headers (Host, X-Forwarded-*,
   websocket Upgrade/Connection via the `map $http_upgrade` in 00-defaults).
 - `snippets/authelia-location.conf` + `authelia-authrequest.conf` — the SSO
-  gate, two include lines per vhost (see [authelia.md](authelia.md)).
+  gate, two include lines per vhost (see [authelia.md](authelia.md)). Only
+  `templates/` is rendered, so the 401 redirect target reaches this snippet as
+  `$authelia_url`, an nginx variable published by a `map` in 00-defaults.
 
 ## The variable-upstream pattern
 

@@ -32,5 +32,5 @@ first start, and re-verify the GUI credentials survived.
 Everything (config, keys, the synced folders themselves by default) lives in
 the bind mount `syncthing/data` → `/var/syncthing` — gitignored, on the
 backup list, and excluded from any `rsync --delete`. `hostname:
-YOUR-HOSTNAME` is what other devices see as the device name; PUID/PGID 1000
-keep the files owned by the regular host user.
+${SERVER_HOSTNAME}` (root `.env`) is what other devices see as the device
+name; PUID/PGID 1000 keep the files owned by the regular host user.

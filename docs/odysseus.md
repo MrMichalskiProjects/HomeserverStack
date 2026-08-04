@@ -48,7 +48,8 @@ tasks fail instead of leaking.
 
 Data lives under `odysseus/data/` (bind mounts from upstream's compose,
 including `.local` persisted so installed serve engines survive recreation);
-the whole `odysseus/` dir is gitignored. `odysseus/.env` needs the domain
-swap applied separately (step 1 excludes the clone directory:
-`sed -i 's/example\.com/YOURDOMAIN.TLD/g' odysseus/.env`). The nginx vhost
-allows 200 MB bodies for workspace uploads.
+the whole `odysseus/` dir is gitignored. Being an upstream clone it sits
+outside this repo's conventions, so `odysseus/.env` is the one file where the
+domain still has to be written in by hand
+(`sed -i "s/example\.com/YOURDOMAIN.TLD/g" odysseus/.env`, README step 1).
+The nginx vhost allows 200 MB bodies for workspace uploads.

@@ -15,7 +15,12 @@ shift || true
 targets=("$@")
 [ ${#targets[@]} -eq 0 ] && targets=("${STACKS[@]}")
 
-dc() { docker compose --project-directory "$1" "${@:2}"; }
+dc() {
+  d="$1"; shift
+  env_args=(--env-file ./.env)
+  [ -f "$d/.env" ] && env_args+=(--env-file "$d/.env")
+  docker compose --project-directory "$d" "${env_args[@]}" "$@"
+}
 
 ensure_network() {
   docker network inspect proxy >/dev/null 2>&1 \
