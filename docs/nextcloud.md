@@ -1,11 +1,28 @@
 # nextcloud
 
-Four containers: the **app** (`nextcloud:34.0.1-apache`), a **cron** runner
+Two containers: the **app** (`nextcloud:34.0.1-apache`) and a **cron** runner
 (same image, entrypoint `/cron.sh` — background jobs run reliably instead of
-piggybacking on page loads), **mariadb 11.4** (LTS; `READ-COMMITTED` +
-row-format binlog per Nextcloud's recommendation) and **redis** (locking +
-cache). Only the app joins the `proxy` network; db/redis live on the stack's
-private `default` network and share the `nextcloud` volume with cron.
+piggybacking on page loads), sharing the `nextcloud` volume.
+
+The database and cache are **not** in this stack: both come from the shared
+[data](data.md) stack over the internal `data` network — MariaDB 11.8 database
+`nextcloud` (user `nextcloud`, password `NEXTCLOUD_DB_PASSWORD` in the root
+`.env`) and valkey index 0 (`VALKEY_PASSWORD`, same file). Only the app joins
+`proxy`; cron sits on `data` plus the stack's own bridge, because `data` is
+internal and some background jobs need outbound internet.
+
+MariaDB 11.8 is Nextcloud 34's recommended engine, and it is Nextcloud that
+makes MariaDB non-negotiable for the whole box: PostgreSQL's 23-byte tuple
+header and non-clustered indexes cost real space on `oc_filecache`-shaped
+tables, which are millions of narrow rows
+([data.md](data.md#why-two-engines-and-not-one)). The server-wide
+`READ-COMMITTED` + ROW-binlog settings Nextcloud requires are set in
+`data/compose.yaml`, and its database is created `utf8mb4` for 4-byte
+character support.
+
+There is no `depends_on` across compose projects, so a cold boot may show the
+app restarting once or twice until MariaDB accepts connections -
+`restart: unless-stopped` covers it.
 
 ## Proxy-awareness (the fiddly env block)
 
@@ -37,12 +54,16 @@ Three places must agree:
 
 ## State & upgrades
 
-Named volumes `nextcloud_nextcloud` (files + config + `nextcloud.log`) and
-`nextcloud_db` — both on the backup list. The image is pinned; Nextcloud
-upgrades **one major at a time** (the entrypoint auto-migrates on start but
-refuses to skip majors), so never jump the pin more than one major, and bump
-mariadb only within 11.4.x unless you plan a real migration. First-run: the
-admin account is created via LAN `:8081` (db fields pre-filled from env).
+One named volume now: `nextcloud_nextcloud` (files + config + `nextcloud.log`).
+The database lives in `data_mariadbdata` and is backed up with `mariadb-dump`
+([data.md](data.md#backups)) — the two belong together, since `config.php`
+holds the instance id, secret and password salt that the schema is keyed to.
+Restore or wipe them as a pair.
+
+The image is pinned; Nextcloud upgrades **one major at a time** (the entrypoint
+auto-migrates on start but refuses to skip majors), so never jump the pin more
+than one major. First-run: the admin account is created via LAN `:8081` (db
+fields pre-filled from env).
 
 Misc: the vhost also fixes the `/.well-known/carddav|caldav` redirects that
 calendar/contacts clients probe.

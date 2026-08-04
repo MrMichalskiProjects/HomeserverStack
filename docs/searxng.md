@@ -26,8 +26,10 @@ switch guarantees no home-IP fallback ([vpn.md](vpn.md)). Hence:
 
 - `limiter: false` — SearXNG's bot limiter is off **because the Authelia
   gate already keeps bots out**. If this is ever exposed ungated, turn the
-  limiter on and add the valkey/redis container it needs (see the upstream
-  searxng-docker compose).
+  limiter on and point it at the shared valkey in the [data](data.md) stack.
+  That is not free here: searxng has no network namespace of its own (it lives
+  in gluetun's), so gluetun would have to join the `data` network and carry
+  `172.31.0.0/16` in `FIREWALL_OUTBOUND_SUBNETS`. Left undone on purpose.
 - `image_proxy: true` — result thumbnails are fetched by the server (through
   Mullvad), not by your browser.
 - `formats: [html, json]` — **json is load-bearing**: Odysseus's research

@@ -5,7 +5,6 @@ fail2ban/jail.d/homeserver.local
 wireguard/config/
 wireguard/data/
 authelia/config/users_database.yml
-authelia/config/db.sqlite3
 blocky/config/10-local.yml
 authelia/config/notification.txt
 nginx/certs/*.pem

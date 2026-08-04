@@ -16,15 +16,21 @@ services:
         condition: service_completed_successfully
     ports:
       - "8084:8080"
+    environment:
+      # read by pgx to complete plikd.cfg's password-less DSN
+      PGPASSWORD: ${PLIK_DB_PASSWORD}
     volumes:
       - ./plikd.cfg:/home/plik/server/plikd.cfg:ro
       - plik-files:/home/plik/server/files
     networks:
       - proxy
+      - data
 
 volumes:
   plik-files:
 
 networks:
   proxy:
+    external: true
+  data:
     external: true

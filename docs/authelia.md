@@ -50,17 +50,36 @@ independent, so never reuse one value for another:
   `auth_request` is validating. Rotating it invalidates all cookies at once,
   i.e. logs every device out and forces a fresh login.
 - `STORAGE_ENCRYPTION_KEY` → `AUTHELIA_STORAGE_ENCRYPTION_KEY`. Encrypts the
-  secret columns in `config/db.sqlite3` (TOTP seeds, WebAuthn credentials).
-  Set it **before first run**: the container refuses to start against a
-  database written with a different key, and swapping it after the fact
-  makes registered 2FA devices unreadable. To rotate deliberately, use
+  secret columns in the `authelia` MariaDB database (TOTP seeds, WebAuthn
+  credentials). Set it **before first run**: the container refuses to start
+  against a database written with a different key, and swapping it after the
+  fact makes registered 2FA devices unreadable. To rotate deliberately, use
   `authelia storage encryption change-key`, which re-encrypts the rows
   instead of orphaning them.
 
-Also gitignored:
-`users_database.yml` (accounts + argon2 hashes), `db.sqlite3` (sessions,
-TOTP devices — lands in the bind-mounted config dir; back the dir up),
+Two more passwords come from the **root** `.env` rather than this stack's,
+because the [data](data.md) stack has to know them too:
+`AUTHELIA_DB_PASSWORD` → `AUTHELIA_STORAGE_MYSQL_PASSWORD` and
+`VALKEY_PASSWORD` → `AUTHELIA_SESSION_REDIS_PASSWORD`.
+
+Also gitignored: `users_database.yml` (accounts + argon2 hashes) and
 `notification.txt`.
+
+## Storage and sessions
+
+Both live in the shared [data](data.md) stack; the config file names them and
+compose supplies only the passwords:
+
+- **storage** → mariadb (`storage.mysql`, which covers MariaDB too), database
+  `authelia`, user `authelia`. Holds TOTP enrolments, WebAuthn credentials,
+  identity-verification tokens and user preferences. Authelia creates and
+  migrates its own schema on start, so a fresh database needs nothing prepared.
+- **sessions** → valkey, `database_index: 1` (index 0 is Nextcloud's). This is
+  a change in behaviour, not just in location: sessions used to be in-memory
+  and every `restart authelia` logged everybody out. Now they survive it.
+
+If MariaDB is unreachable Authelia exits at startup rather than running
+degraded, which reads exactly like "Authelia down" - every gated vhost 500s.
 
 Key settings as configured:
 

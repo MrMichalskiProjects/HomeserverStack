@@ -1,0 +1,81 @@
+services:
+  mariadb:
+    image: mariadb:11.8.8
+    restart: unless-stopped
+    # READ-COMMITTED + row-format binlog is Nextcloud's documented requirement;
+    # expire-logs-days caps the binlogs, which MariaDB otherwise keeps forever
+    command: >
+      --transaction-isolation=READ-COMMITTED
+      --log-bin=binlog
+      --binlog-format=ROW
+      --expire-logs-days=7
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_general_ci
+    volumes:
+      - mariadbdata:/var/lib/mysql
+      - ./init/mariadb:/docker-entrypoint-initdb.d:ro
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?set MARIADB_ROOT_PASSWORD in the root .env}
+      TZ: ${TZ}
+      # read by init/mariadb/00-databases.sh - first start only
+      NEXTCLOUD_DB_PASSWORD: ${NEXTCLOUD_DB_PASSWORD:?set NEXTCLOUD_DB_PASSWORD in the root .env}
+      AUTHELIA_DB_PASSWORD: ${AUTHELIA_DB_PASSWORD:?set AUTHELIA_DB_PASSWORD in the root .env}
+      KUMA_DB_PASSWORD: ${KUMA_DB_PASSWORD:?set KUMA_DB_PASSWORD in the root .env}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - data
+
+  postgres:
+    image: postgres:18.4-trixie
+    restart: unless-stopped
+    volumes:
+      # 18+ puts the cluster in $PGDATA=/var/lib/postgresql/18/docker and
+      # declares its VOLUME one level up - mounting .../data would break it
+      - pgdata:/var/lib/postgresql
+      - ./init/postgres:/docker-entrypoint-initdb.d:ro
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD in the root .env}
+      TZ: ${TZ}
+      # read by init/postgres/00-databases.sh - first start only
+      INVIDIOUS_DB_PASSWORD: ${INVIDIOUS_DB_PASSWORD:?set INVIDIOUS_DB_PASSWORD in the root .env}
+      PLIK_DB_PASSWORD: ${PLIK_DB_PASSWORD:?set PLIK_DB_PASSWORD in the root .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - data
+
+  valkey:
+    image: valkey/valkey:9.1.1-alpine
+    restart: unless-stopped
+    # appendonly: Authelia sessions (and Nextcloud's cache) survive a restart
+    command: ["valkey-server", "--requirepass", "${VALKEY_PASSWORD:?set VALKEY_PASSWORD in the root .env}", "--appendonly", "yes"]
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD}
+    volumes:
+      - valkeydata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli --no-auth-warning -a \"$$VALKEY_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - data
+
+volumes:
+  mariadbdata:
+  pgdata:
+  valkeydata:
+
+networks:
+  data:
+    external: true

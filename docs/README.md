@@ -17,6 +17,7 @@ values live in the root `.env` and reach the configs on their own - see
 |---|---|
 | [architecture.md](architecture.md) | The whole system: networks, TLS/domain strategy, auth tiers, egress paths, deploy & update model |
 | [storage.md](storage.md) | Every volume and bind dir: what holds state, what to back up, how to reset it |
+| [data.md](data.md) | The shared mariadb + postgres + valkey: who uses which database, credentials, backups, upgrades |
 | **Edge & security** | |
 | [nginx.md](nginx.md) | Reverse proxy: vhost pattern, catch-all drop, certificates, big-file streaming |
 | [authelia.md](authelia.md) | SSO gate: the `auth_request` flow, policies, TOTP, secrets |

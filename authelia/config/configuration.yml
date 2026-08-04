@@ -30,6 +30,12 @@ access_control:
       policy: 'one_factor'
 
 session:
+  # shared valkey in the `data` stack; index 1 keeps it clear of nextcloud's 0.
+  # Sessions now survive an authelia restart (they used to be in-memory).
+  redis:
+    host: 'valkey'
+    port: 6379
+    database_index: 1
   cookies:
     - domain: '{{ env "DOMAIN" }}'
       authelia_url: 'https://auth.{{ env "DOMAIN" }}'
@@ -41,8 +47,12 @@ regulation:
   ban_time: '1h'
 
 storage:
-  local:
-    path: '/config/db.sqlite3'
+  # shared mariadb in the `data` stack; password + encryption key arrive as
+  # AUTHELIA_STORAGE_* env vars from compose
+  mysql:
+    address: 'tcp://mariadb:3306'
+    database: 'authelia'
+    username: 'authelia'
 
 notifier:
   filesystem:

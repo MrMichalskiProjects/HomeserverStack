@@ -6,7 +6,11 @@ privilege levels:
 
 - **beszel** (the hub) — ordinary web app on the proxy network,
   `https://beszel.example.com` / LAN `:8090`, own login. Stores its data in
-  the bind dir `beszel/beszel_data` (gitignored, on the backup list).
+  the bind dir `beszel/beszel_data` (gitignored, on the backup list). It is
+  built on PocketBase, which is SQLite-only by design and whose author has
+  ruled out other engines, so this one cannot join the shared databases
+  ([data.md](data.md)) no matter what — it is the last service on the box with
+  a database nothing else uses.
 - **beszel-agent** — the actual collector. Runs with `network_mode: host`
   (sees real host interfaces/metrics instead of a container-eye view) and a
   **read-only docker socket** mount for per-container stats. Listens on

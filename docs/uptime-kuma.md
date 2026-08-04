@@ -26,5 +26,17 @@ down (nothing on a dead box can). Its job is granular per-service alerting;
 whole-box death is what an external check or your own noticing covers. Kuma
 2.x is the pinned major (`2.4.0`).
 
-State: the `uptime-kuma_kuma-data` named volume (monitors, history, notifier
-configs) — on the backup list.
+## State
+
+Monitors, history, login and notifier configs live in the shared MariaDB
+([data.md](data.md)), database `kuma`, user `kuma`. The
+`UPTIME_KUMA_DB_*` env block in compose is what selects it; with those set the
+first-run wizard skips the database question and Kuma migrates its own schema.
+
+Kuma 2.x speaks SQLite or MariaDB and has no PostgreSQL driver, so it only
+became a shared-database tenant once Nextcloud made MariaDB mandatory
+([data.md](data.md#why-two-engines-and-not-one)) — before that, moving it would
+have meant a second engine for one app.
+
+The `uptime-kuma_kuma-data` volume stays for uploads and TLS/config bits, but
+it is no longer where the data is: back up the MariaDB dump instead.

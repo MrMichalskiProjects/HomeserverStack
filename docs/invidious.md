@@ -1,8 +1,8 @@
 # invidious
 
 Private YouTube frontend at `https://invidious.example.com` / LAN `:3000`
-(Authelia-gated). Three containers: the app, **invidious-companion**, and
-postgres.
+(Authelia-gated). Two containers: the app and **invidious-companion**. The
+database is the shared postgres in the [data](data.md) stack.
 
 ## Why a "companion"
 
@@ -24,18 +24,30 @@ docker compose --project-directory invidious logs invidious-companion
 There is no config file: the whole config is the `INVIDIOUS_CONFIG` env
 block in compose (db credentials, companion wiring, `hmac_key`,
 `domain`/`https_only`/`external_port: 443` so generated URLs point at the
-public vhost). Secrets (`POSTGRES_PASSWORD`, `COMPANION_KEY`, `HMAC_KEY`)
-come from the gitignored `invidious/.env`. `check_tables: true` lets the app
-create/migrate its schema on start.
+public vhost). `COMPANION_KEY` and `HMAC_KEY` come from the gitignored
+`invidious/.env`; the database password is `INVIDIOUS_DB_PASSWORD` in the root
+`.env`, shared with the stack that creates the role.
 
 ## Postgres
 
-Pinned to major **14** (upstream's supported major; the data dir was
-initialized with it — a major jump needs a real `pg_upgrade`, so only
-14.x patch bumps are safe). Init script + schema mounts come from the
-upstream deployment; the `postgresdata` named volume is on the backup list.
-The app waits for its healthcheck (`depends_on: condition:
-service_healthy`).
+Database `invidious`, role **`kemal`** (upstream's name everywhere, kept so
+its docs and issue threads still apply), on the shared server described in
+[data.md](data.md). Invidious builds its own schema: `check_tables: true` makes
+it `CREATE TABLE` from the SQL files **baked into its own image** whenever one
+is missing, and add missing columns to the ones that exist. That is why this
+stack no longer carries a `config/sql` copy or a db init script - they only
+ever existed to seed a dedicated postgres container.
+
+If the schema ever needs to be inspected or replayed by hand, it is in the app
+container:
+
+```sh
+docker compose --project-directory invidious exec invidious ls config/sql
+```
+
+Invidious is the reason a PostgreSQL server exists on this box at all -
+everything else that has a choice is on MariaDB, and Invidious has no MySQL
+driver ([data.md](data.md#why-two-engines-and-not-one)).
 
 ## Quirks
 

@@ -31,9 +31,20 @@ Everything is reachable two ways:
 | SimpleX SMP        | 5223/tcp                          | smp.example.com (direct TLS, not nginx)  | queue password (`simplex/.env`)  |
 | SimpleX XFTP       | 5443/tcp (->443)                  | xftp.example.com (direct TLS, not nginx) | upload password (`simplex/.env`) |
 | nginx              | 80 + 443                          | -                                        | -                                |
+| data (mariadb + postgres + valkey) | - (internal network only) | -                              | passwords in the root `.env`     |
 
 The reverse proxy reaches containers over the shared external docker network
 `proxy` (172.30.0.0/16, created automatically by `homeserver.sh up`).
+
+All databases live in **one `data` stack** - MariaDB 11.8, PostgreSQL 18 and
+Valkey - reached over a second, `--internal` network `data` (172.31.0.0/16,
+also auto-created). Nextcloud, Authelia and Uptime Kuma are on MariaDB;
+Invidious and Plik on Postgres; Nextcloud's cache and Authelia's sessions in
+Valkey. Two engines because Nextcloud needs InnoDB's row layout and Invidious
+has no MySQL driver at all - the reasoning is in
+[docs/data.md](docs/data.md). Beszel is the only service left with a database
+of its own (PocketBase, SQLite-only by design). None of the three containers
+publishes a port.
 
 This file is the runbook; **how things work** is documented per component in
 [`docs/`](docs/README.md) (start with `architecture.md`).
@@ -52,7 +63,7 @@ The repo deliberately excludes two kinds of files:
   ```
 
 - **Secrets** - every `.env` (root, authelia, searxng,
-  nextcloud, invidious, vpn, wireguard, lavalink, beszel, odysseus, simplex)
+  invidious, vpn, wireguard, lavalink, beszel, odysseus, simplex)
   plus `authelia/config/users_database.yml`,
   `blocky/config/10-local.yml` (has a `.example` beside it),
   `fail2ban/jail.d/homeserver.local` (contains your SSH port) and the
@@ -75,6 +86,26 @@ $EDITOR .env
 | `SERVER_HOSTNAME` | this machine's short name | `myserver` |
 | `LAN_IP` | the server's LAN address | `192.168.1.100` |
 | `LAN_SUBNET` | the LAN it sits on | `192.168.1.0/24` |
+
+The same file also holds the **shared database credentials** - the one place
+in this repo where secrets are not per-stack, because the `data` stack creates
+the users and five other stacks log in with them:
+
+| Variable | Used by |
+| ----------------------------- | ------------------------------------ |
+| `MARIADB_ROOT_PASSWORD` | mariadb itself (admin only) |
+| `NEXTCLOUD_DB_PASSWORD` | data + nextcloud |
+| `AUTHELIA_DB_PASSWORD` | data + authelia |
+| `KUMA_DB_PASSWORD` | data + uptime-kuma |
+| `POSTGRES_SUPERUSER_PASSWORD` | postgres itself (admin only) |
+| `INVIDIOUS_DB_PASSWORD` | data + invidious |
+| `PLIK_DB_PASSWORD` | data + plik |
+| `VALKEY_PASSWORD` | data + nextcloud + authelia |
+
+Fill all eight **before the first `up`**: the users and databases are created
+on each server's first start only. `openssl rand -hex 24` each; changing one
+later needs an `ALTER USER`/`ALTER ROLE` as well
+([docs/data.md](docs/data.md)).
 
 `homeserver.sh` hands this file to every stack (`docker compose --env-file
 ./.env --env-file <stack>/.env …`), and each service picks the values up its
@@ -508,12 +539,24 @@ rsync -avz LOCAL_PATH_TO_CERT SSH_ALIAS:LOCATION_ON_REMOTE_HOST
   behind your back. To update a stack: bump the tag in its `compose.yaml`
   (check the project's releases page), then
   `./homeserver.sh pull <stack> && ./homeserver.sh up <stack>`. Mind the
-  stateful ones: Nextcloud upgrades **one major at a time**; Postgres and
-  MariaDB must stay on their majors (14.x / 11.4.x) unless you plan a real
-  data migration; Syncthing is held on 1.x on purpose (see its compose.yaml).
-- **Backups**: named volumes live under `/var/lib/docker/volumes/` -
-  `nextcloud_nextcloud`, `nextcloud_db`, `invidious_postgresdata`,
-  `plik_plik-files`, `uptime-kuma_kuma-data`, `portainer_portainer-data`,
-  plus bind dirs
-  `syncthing/data`, `authelia/config`, `beszel/beszel_data`, and
-  `simplex/smp` + `simplex/xftp` (SimpleX identity keys + stores).
+  stateful ones: Nextcloud upgrades **one major at a time**; MariaDB likewise,
+  and forwards only; Postgres does not upgrade in place at all (a major jump is
+  a dump/restore - see [docs/data.md](docs/data.md)); Syncthing is held on 1.x
+  on purpose (see its compose.yaml).
+- **Backups**: the databases come out as dumps, not by copying a volume:
+
+  ```sh
+  dc() { docker compose --project-directory data exec -T "$@"; }
+  dc mariadb mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" \
+    --all-databases --single-transaction --events --routines \
+    | gzip > homeserver-mariadb-$(date +%F).sql.gz   # nextcloud, authelia, kuma
+  dc postgres pg_dumpall -U postgres \
+    | gzip > homeserver-pg-$(date +%F).sql.gz        # invidious, plik
+  ```
+
+  Alongside them, named volumes under `/var/lib/docker/volumes/` -
+  `nextcloud_nextcloud` (pair it with the MariaDB dump: `config.php` and the
+  schema must match), `plik_plik-files`, `portainer_portainer-data` - plus bind
+  dirs `syncthing/data`, `authelia/config`, `beszel/beszel_data`, and
+  `simplex/smp` + `simplex/xftp` (SimpleX identity keys + stores). The root
+  `.env` is now mandatory backup material too: it holds the database passwords.

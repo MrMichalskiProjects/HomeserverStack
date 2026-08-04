@@ -4,10 +4,21 @@ services:
     restart: unless-stopped
     ports:
       - "3001:3001"
+    environment:
+      # shared mariadb in the `data` stack. Setting these skips the database
+      # question in the first-run wizard; Kuma migrates its own schema.
+      UPTIME_KUMA_DB_TYPE: mariadb
+      UPTIME_KUMA_DB_HOSTNAME: mariadb
+      UPTIME_KUMA_DB_PORT: 3306
+      UPTIME_KUMA_DB_NAME: kuma
+      UPTIME_KUMA_DB_USERNAME: kuma
+      UPTIME_KUMA_DB_PASSWORD: ${KUMA_DB_PASSWORD}
     volumes:
+      # still used for uploads and TLS/config bits, just not for the database
       - kuma-data:/app/data
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
+      - data
       - proxy
 
 volumes:
@@ -15,4 +26,6 @@ volumes:
 
 networks:
   proxy:
+    external: true
+  data:
     external: true

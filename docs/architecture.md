@@ -1,6 +1,6 @@
 # Architecture
 
-One Linux host runs ~18 docker-compose **stacks** — one directory per stack,
+One Linux host runs ~19 docker-compose **stacks** — one directory per stack,
 each self-contained (`compose.yaml` + configs + gitignored `.env`), all
 orchestrated by `homeserver.sh`. The repo is edited on a laptop and rsync'd
 to `/opt/homeserver` on the server (README steps 1–4); the server never needs
@@ -26,11 +26,16 @@ git.
   │ homepage · authelia · nextcloud · syncthing ·  │
   │ invidious · kiwix · plik · lavalink · beszel · │
   │ uptime-kuma · portainer · wg-UI · gluetun ─────┼── Mullvad ──▶ internet
-  │                                │ shared netns  │   (egress)
-  │                                ├ searxng       │
-  │                                ├ redlib        │
-  │                                └ odysseus (×3) │
-  └────────────────────────────────────────────────┘
+  │      │                         │ shared netns  │   (egress)
+  │      │                         ├ searxng       │
+  │      │                         ├ redlib        │
+  │      │                         └ odysseus (×3) │
+  └──────┼─────────────────────────────────────────┘
+         │ data net 172.31.0.0/16 (internal, no route out)
+  ┌──────┴──────────────────────────┐
+  │ mariadb · postgres  ·  valkey   │  nextcloud · authelia · uptime-kuma
+  └─────────────────────────────────┘  invidious · plik
+
    blocky (53/4000) answers the LAN directly — never forwarded
 ```
 
@@ -47,20 +52,32 @@ Two services sit **outside** nginx on purpose: WireGuard and the SimpleX
 relays authenticate cryptographically at the protocol level, speak their own
 TLS/UDP, and gain nothing from an HTTP proxy (details in their docs).
 
-## The `proxy` network
+## Two shared networks
 
-All HTTP stacks join one external docker network, `proxy` (`172.30.0.0/16`,
-created by `homeserver.sh up` if missing). nginx reaches each app by its
-**compose service name** (`http://nextcloud:80`, `http://authelia:9091`)
-via Docker's embedded DNS at `127.0.0.11`. No stack sets `container_name` —
-service names are the contract. Exceptions:
+Both are **external** docker networks, created by `homeserver.sh up` if
+missing, and both work by name: every container resolves the others' **compose
+service names** through Docker's embedded DNS at `127.0.0.11`. No stack sets
+`container_name` — service names are the contract.
+
+| Network | Subnet | Who joins | What for |
+|---|---|---|---|
+| `proxy` | `172.30.0.0/16` | every HTTP stack + nginx | nginx reaches apps as `http://nextcloud:80`, `http://authelia:9091`, … |
+| `data` | `172.31.0.0/16`, `--internal` | mariadb, postgres, valkey and their five clients | apps reach `mariadb:3306` / `postgres:5432` / `valkey:6379` |
+
+`data` is created `--internal`: the bridge has no route off the host, so the
+database containers - which sit on nothing else - cannot reach the internet at
+all. Their clients are on `data` *and* something external, and Docker only ever
+offers a default gateway on a non-internal network, so their egress is
+unaffected. Details in [data.md](data.md).
+
+Exceptions to the service-name rule:
 
 - **gluetun** pins `container_name: gluetun` because other stacks join its
   network *namespace* by that name (see below) — nginx reaches the tenants as
   `gluetun:<port>`.
-- **nextcloud** is the only multi-network stack: the app container sits on
-  `default` (to reach its db/redis) *and* `proxy`; db/redis never touch
-  `proxy`.
+- **nextcloud's cron** container is the one that needs a third network: `data`
+  for the database plus the stack's own `default` bridge, because `data` gives
+  it no way out and some background jobs need the internet.
 
 ## Egress: two paths out
 
@@ -123,6 +140,12 @@ it to every stack ahead of the stack's own file — `docker compose --env-file
 where it sets the same key. The shell environment outranks both, which is
 Compose's own precedence rule, not something this repo adds.
 
+Secrets normally live in the per-stack `.env`, with one deliberate exception:
+the **shared database credentials** are in the root `.env`. Two different
+stacks need each of those values - `data` to create the role, the app to log in
+with it - and the root file is the only one both of them are handed
+([data.md](data.md#credentials-live-in-the-root-env)).
+
 Config files that compose does not interpolate reach the same values through
 whatever their own app provides:
 
@@ -150,33 +173,46 @@ automatic `.env` discovery, the stack's own file has to be listed too — and
 being listed *last* is what keeps it overriding the root one. Points that
 matter:
 
-- `STACKS` order: `vpn` first (netns dependency), `nginx` prepended only when
+- `STACKS` order: `vpn` first (netns dependency), then `data` (four stacks
+  need a database before they can start), `nginx` prepended only when
   `PROXY=nginx`.
 - `odysseus` is the one **built** stack (`up -d --build`, `pull` becomes
   `build --pull`) — it's a patched upstream clone, not an image.
-- `up` creates the `proxy` network on demand.
+- `up` creates the `proxy` and `data` networks on demand.
 - Run stacks through the script, not `cd <stack> && docker compose up`: the
   bare form sees only the stack's own `.env`, so every `${DOMAIN}` would come
   up empty.
 
 ## State, backups, updates
 
-- **Named volumes** (under `/var/lib/docker/volumes/`): `nextcloud_nextcloud`,
-  `nextcloud_db`, `invidious_postgresdata`, `plik_plik-files`,
+- **Two database volumes for five apps**: `data_mariadbdata` holds
+  `nextcloud`, `authelia` and `kuma`; `data_pgdata` holds `invidious` and
+  `plik`. Back both up with `mariadb-dump` / `pg_dumpall` rather than by
+  copying the directories ([data.md](data.md#backups)). `data_valkeydata` is
+  cache and sessions - disposable.
+- **Named volumes** (under `/var/lib/docker/volumes/`): `data_mariadbdata`,
+  `data_pgdata`, `nextcloud_nextcloud`, `plik_plik-files`,
   `uptime-kuma_kuma-data`, `portainer_portainer-data`. **Bind dirs**:
   `syncthing/data`,
-  `authelia/config` (sqlite lands there), `beszel/beszel_data`,
+  `authelia/config` (users + config; its database is in mariadb now),
+  `beszel/beszel_data`,
   `simplex/smp` + `simplex/xftp` (server identity — irreplaceable),
   `wireguard/config` + `wireguard/data` (peer keys). Back these up; never
   `rsync --delete` over the bind dirs.
 - **Images are pinned to exact versions** — updates are deliberate: bump the
   tag in the stack's compose.yaml, `./homeserver.sh pull <stack> && up
-  <stack>`. Stateful caveats: Nextcloud upgrades one major at a time,
-  Postgres/MariaDB stay on their majors, Syncthing is held on 1.x
-  intentionally.
+  <stack>`. Stateful caveats: Nextcloud upgrades one major at a time, MariaDB
+  one major at a time and forwards only, Postgres not in place at all (a major
+  jump is a dump/restore), Syncthing is held on 1.x intentionally.
 
 ## Failure modes worth knowing
 
+- **mariadb down** → authelia won't start, so every gated vhost 500s; plus
+  nextcloud and uptime-kuma are down. The biggest blast radius on the box,
+  which is the price of a shared database.
+- **postgres down** → invidious 502s and plik won't start; nothing else
+  notices. Everything file-backed (beszel, portainer, syncthing, kiwix,
+  blocky…) is unaffected by either.
 - **Authelia down** → every gated vhost 500s (the `auth_request` subrequest
   fails). Ungated services keep working.
 - **Blocky down** → the whole LAN "loses internet" (it's the DHCP-advertised

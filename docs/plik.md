@@ -37,8 +37,33 @@ X-Forwarded-For` makes plik log real client IPs behind the proxy.
 
 ## State
 
-Everything is in the named volume `plik_plik-files`: the uploaded files *and*
-the sqlite metadata db (`ConnectionString = "files/plik.db"` deliberately
-points inside the same volume so metadata survives container recreation
-together with the data). One volume to back up. `plikd.cfg` itself is
-tracked and mounted read-only.
+Two halves, in two places:
+
+- **File blobs** in the named volume `plik_plik-files`.
+- **Metadata** (links, TTLs, passwords, one-shot flags) in the shared postgres
+  ([data.md](data.md)), database `plik`, role `plik`.
+
+They have to be wiped together or not at all: dropping the metadata leaves the
+blobs behind as unreachable orphans, and dropping the blobs leaves links that
+404.
+
+`plikd.cfg` is tracked and mounted read-only, which is why the DSN in it
+carries **no password**:
+
+```
+ConnectionString = "host=postgres port=5432 user=plik dbname=plik sslmode=disable"
+```
+
+Plik can override any top-level config key from the environment
+(`PLIKD_<SCREAMING_SNAKE>`) but **not** keys nested inside
+`[MetadataBackendConfig]`, so the DSN cannot come from `.env` the usual way.
+The way out is the driver: Plik's postgres backend is gorm on pgx, which
+applies libpq's environment defaults for anything the DSN omits - so compose
+sets `PGPASSWORD` from `PLIK_DB_PASSWORD` in the root `.env` and the secret
+never touches a tracked file.
+
+**That is also why Plik is the one service on Postgres by choice.** Everything
+else with a driver choice went to MariaDB, but Go's MySQL driver has no
+`PGPASSWORD` equivalent - a MariaDB DSN would have to carry the password inline
+in this tracked file. Postgres runs for [Invidious](invidious.md) regardless,
+so putting Plik there costs nothing.
