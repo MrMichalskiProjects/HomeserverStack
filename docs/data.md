@@ -75,9 +75,28 @@ On the Postgres side, since version 15 the `public` schema belongs to
 extra `GRANT` - which is what lets Invidious build its own schema
 (`check_tables: true`).
 
-Valkey has no per-app isolation, only numbered indexes: **0** is Nextcloud
-(the image offers no way to change it), **1** is Authelia
-(`session.redis.database_index`).
+Valkey separates its two tenants with **ACL users**, not just indexes. The ACL
+file is generated into tmpfs at start from the environment - so, unlike
+`--requirepass`, no password ever appears in `ps` or in `docker inspect`'s
+`Cmd`:
+
+| ACL user | Can | Cannot |
+|---|---|---|
+| `nextcloud` | everything on index **0** | `select` (so it can never leave index 0), `@admin`, `flushall`, `flushdb`, `swapdb` |
+| `authelia` | everything, index **1** by `session.redis.database_index` | `@admin`, `flushall`, `flushdb`, `swapdb` |
+| `default` | `ping` only | everything else - it exists purely so the healthcheck has something to call |
+
+The asymmetry is deliberate. Nextcloud is the large PHP attack surface and
+Authelia's index holds live session tokens, so the isolation runs that way:
+denying `select` pins Nextcloud to index 0 permanently. It costs nothing,
+because the Nextcloud image has no `dbindex` setting and never issues `SELECT`
+in the first place. Authelia keeps `select` - it needs it to reach index 1 at
+all - so it could in principle read Nextcloud's cache. That is the less
+interesting direction.
+
+Both are denied the wipe commands, so neither app can destroy the other's data
+even by accident. `+client|setinfo` is re-granted after `-@admin` because
+go-redis and phpredis announce themselves with it on connect.
 
 ## Server-wide MariaDB settings
 
@@ -109,12 +128,18 @@ KUMA_DB_PASSWORD=
 POSTGRES_SUPERUSER_PASSWORD=   # admin only
 INVIDIOUS_DB_PASSWORD=
 PLIK_DB_PASSWORD=
-VALKEY_PASSWORD=
+VALKEY_PASSWORD=               # valkey's `default` user - healthcheck only
+NEXTCLOUD_VALKEY_PASSWORD=
+AUTHELIA_VALKEY_PASSWORD=
 ```
 
 Every one of them is referenced with `${VAR:?...}` in `data/compose.yaml`, so
 an unset value fails the `up` with a named error instead of silently creating
 a passwordless user.
+
+**The file must be `chmod 600`.** It is the single richest secret on the box
+and the default `umask` leaves it world-readable, which would hand every local
+account eleven live credentials.
 
 `data/.env.example` exists only to point here; the stack has no `.env`.
 
@@ -130,11 +155,19 @@ shows you while that settles.
 ## The `data` network
 
 `172.31.0.0/16`, external, created by `homeserver.sh up` with `--internal`:
-the bridge has no route off the host, so the three database containers -
-which sit on nothing else - cannot reach the internet even if something inside
-them tried. Their clients are multi-homed (`data` + `proxy`, or `data` + the
-stack's own bridge) and take their default route from the non-internal one -
-Docker never offers a gateway on an internal network.
+Docker skips the masquerade rule and gives containers no default route, so the
+three database containers - which sit on nothing else - cannot reach the
+internet even if something inside them tried. Their clients are multi-homed
+(`data` + `proxy`, or `data` + the stack's own bridge) and take their default
+route from the non-internal one - Docker never offers a gateway on an internal
+network.
+
+`--internal` is **external** isolation, not total isolation. The bridge's
+gateway address still exists, so the host can reach `172.31.x.x:3306`
+directly and containers on `data` can reach services bound on the host. What
+it guarantees is that nothing off-box can route to a database, and that the
+database containers cannot phone home. Anything already running as root on
+this machine was never in scope.
 
 One consequence worth remembering: `nextcloud`'s **cron** container is on
 `data` + `default` rather than `data` alone, because some background jobs need
@@ -156,9 +189,13 @@ docker compose --project-directory data exec postgres psql -U postgres
 # sizes
 docker compose --project-directory data exec postgres psql -U postgres -c '\l+'
 
-# valkey
-docker compose --project-directory data exec valkey \
-  valkey-cli -a "$(grep '^VALKEY_PASSWORD=' .env | cut -d= -f2)" info keyspace
+# valkey - `default` can only PING, so real work needs one of the ACL users
+docker compose --project-directory data exec valkey valkey-cli \
+  --user nextcloud --pass "$(grep '^NEXTCLOUD_VALKEY_PASSWORD=' .env | cut -d= -f2)" \
+  info keyspace
+
+# what each user is actually allowed (as seen from inside)
+docker compose --project-directory data exec valkey cat /tmp/users.acl
 ```
 
 ### Changing a password after first run
@@ -178,8 +215,9 @@ docker compose --project-directory data exec postgres \
 ```
 
 Then put the same value in `.env` and `./homeserver.sh up <stack>` the
-consumer. `VALKEY_PASSWORD` is the exception - it is only read at startup, so
-change it in `.env` and restart `data`, nextcloud and authelia together.
+consumer. The three valkey passwords are the exception - the ACL file is
+rebuilt from the environment on every start, so change them in `.env` and
+restart `data`, nextcloud and authelia together.
 
 ### Backups
 
@@ -273,6 +311,43 @@ pg -c 'CREATE DATABASE plik OWNER plik'
 
 For Nextcloud specifically that also means wiping `nextcloud_nextcloud`, or
 the app will start against its old `config.php` and an empty schema.
+
+## Security posture
+
+What is actually enforced:
+
+| Layer | Where |
+|---|---|
+| No host ports | the `data` stack publishes nothing; the only way in is the docker network |
+| No route off the box | `data` is `--internal`, so nothing external can address a database and no database can call out |
+| Password auth everywhere | Postgres' generated `pg_hba.conf` is `host all all all scram-sha-256` - no `trust` line exists; MariaDB users are password-only; valkey's `default` user is PING-only |
+| Per-app credentials | one user per database, 192-bit random, never reused |
+| Per-app privileges | MariaDB grants are `ON \`db\`.*` with no global privileges (so `SHOW DATABASES` doesn't even list the others); Postgres databases are owner-only after `REVOKE ALL ... FROM PUBLIC`, and `postgres`/`template1` are revoked too so app roles cannot enumerate `pg_database`/`pg_roles` |
+| Blast radius inside valkey | ACL users, `select` denied to nextcloud, wipe commands denied to both |
+| Secrets out of git | no `.env` has ever been committed; `plikd.cfg` carries a password-less DSN precisely so it can stay tracked |
+| Secrets off the command line | valkey's ACL file is written from the environment at start, not passed as flags |
+
+What is **not** defended, on purpose - know these before assuming more:
+
+- **The docker socket outranks all of it.** Portainer mounts it read-write
+  (root-equivalent); uptime-kuma and beszel mount it read-only, and read is
+  enough to `docker inspect` every container and harvest every password out of
+  its environment. Those three apps' own logins are the real perimeter, not the
+  database credentials.
+- **`--internal` is external isolation only** - the host can address
+  `172.31.x.x` directly, and containers on `data` can reach services bound on
+  the host gateway. Anything already running as root here was never in scope.
+- **No TLS on any connection.** Plik is explicitly `sslmode=disable` and
+  Authelia's MySQL block has no `tls` section. Traffic never leaves the host's
+  kernel, which is the argument - but it is plaintext, and it stops being a
+  good argument the moment a database moves to another machine.
+- **Isolation between the five app containers is credential-only.** All of them
+  sit on `data`, so a compromised Invidious can reach MariaDB's port and
+  attempt to authenticate. Nothing blocks the attempt at the network layer, and
+  there is no fail2ban jail for database logins.
+- **Dumps carry credentials.** `pg_dumpall` and `mariadb-dump --all-databases`
+  both include users and their password hashes. Treat a dump file exactly like
+  the root `.env`.
 
 ## Failure modes
 

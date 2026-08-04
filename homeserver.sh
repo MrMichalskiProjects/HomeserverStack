@@ -25,10 +25,6 @@ dc() {
 ensure_networks() {
   docker network inspect proxy >/dev/null 2>&1 \
     || docker network create --subnet 172.30.0.0/16 proxy
-  # --internal: postgres/valkey get no route off the host. Their clients are
-  # multi-homed (data + proxy) and take their default route from proxy.
-  docker network inspect data >/dev/null 2>&1 \
-    || docker network create --subnet 172.31.0.0/16 --internal data
 }
 
 case "$cmd" in

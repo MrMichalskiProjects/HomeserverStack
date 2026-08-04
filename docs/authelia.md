@@ -60,7 +60,7 @@ independent, so never reuse one value for another:
 Two more passwords come from the **root** `.env` rather than this stack's,
 because the [data](data.md) stack has to know them too:
 `AUTHELIA_DB_PASSWORD` → `AUTHELIA_STORAGE_MYSQL_PASSWORD` and
-`VALKEY_PASSWORD` → `AUTHELIA_SESSION_REDIS_PASSWORD`.
+`AUTHELIA_VALKEY_PASSWORD` → `AUTHELIA_SESSION_REDIS_PASSWORD`.
 
 Also gitignored: `users_database.yml` (accounts + argon2 hashes) and
 `notification.txt`.
@@ -74,9 +74,11 @@ compose supplies only the passwords:
   `authelia`, user `authelia`. Holds TOTP enrolments, WebAuthn credentials,
   identity-verification tokens and user preferences. Authelia creates and
   migrates its own schema on start, so a fresh database needs nothing prepared.
-- **sessions** → valkey, `database_index: 1` (index 0 is Nextcloud's). This is
-  a change in behaviour, not just in location: sessions used to be in-memory
-  and every `restart authelia` logged everybody out. Now they survive it.
+- **sessions** → valkey, as the ACL user `authelia` on `database_index: 1`
+  (index 0 is Nextcloud's, and that user is denied `select` so it cannot reach
+  index 1 at all). This is a change in behaviour, not just in location:
+  sessions used to be in-memory and every `restart authelia` logged everybody
+  out. Now they survive it.
 
 If MariaDB is unreachable Authelia exits at startup rather than running
 degraded, which reads exactly like "Authelia down" - every gated vhost 500s.

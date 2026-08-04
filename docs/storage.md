@@ -21,7 +21,7 @@ to drop just one.
 |---|---|---|---|---|
 | `data_mariadbdata` | data mariadb | `/var/lib/mysql` | `nextcloud`, `authelia`, `kuma` ([data.md](data.md)) | Three services reset at once - see the per-database tables below |
 | `data_pgdata` | data postgres | `/var/lib/postgresql` | `invidious`, `plik` | Two services reset at once - same |
-| `data_valkeydata` | data valkey | `/data` | Nextcloud cache/locks (index 0), Authelia sessions (index 1) | Everyone logged out, nextcloud cold. Nothing permanent |
+| `data_valkeydata` | data valkey | `/data` | Nextcloud cache/locks (ACL user `nextcloud`, index 0), Authelia sessions (ACL user `authelia`, index 1) | Everyone logged out, nextcloud cold. Nothing permanent |
 | `nextcloud_nextcloud` | nextcloud, cron | `/var/www/html` | App + `config.php` (instanceid, secret, passwordsalt) + **all user files** | Total data loss |
 | `invidious_companioncache` | invidious-companion | `/var/tmp/youtubei.js` | youtubei.js session cache | Harmless, rebuilt |
 | `plik_plik-files` | plik | `/home/plik/server/files` | Uploaded file blobs (metadata is in postgres) | Uploads gone; links in the db then 404 |

@@ -100,12 +100,20 @@ the users and five other stacks log in with them:
 | `POSTGRES_SUPERUSER_PASSWORD` | postgres itself (admin only) |
 | `INVIDIOUS_DB_PASSWORD` | data + invidious |
 | `PLIK_DB_PASSWORD` | data + plik |
-| `VALKEY_PASSWORD` | data + nextcloud + authelia |
+| `VALKEY_PASSWORD` | valkey's `default` user - healthcheck only |
+| `NEXTCLOUD_VALKEY_PASSWORD` | data + nextcloud |
+| `AUTHELIA_VALKEY_PASSWORD` | data + authelia |
 
-Fill all eight **before the first `up`**: the users and databases are created
+Fill all ten **before the first `up`**: the users and databases are created
 on each server's first start only. `openssl rand -hex 24` each; changing one
 later needs an `ALTER USER`/`ALTER ROLE` as well
 ([docs/data.md](docs/data.md)).
+
+Then lock the file down, the default umask leaves it world-readable:
+
+```sh
+chmod 600 .env */.env
+```
 
 `homeserver.sh` hands this file to every stack (`docker compose --env-file
 ./.env --env-file <stack>/.env …`), and each service picks the values up its

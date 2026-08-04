@@ -35,6 +35,7 @@ session:
   redis:
     host: 'valkey'
     port: 6379
+    username: 'authelia'
     database_index: 1
   cookies:
     - domain: '{{ env "DOMAIN" }}'

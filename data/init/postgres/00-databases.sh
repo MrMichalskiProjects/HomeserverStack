@@ -24,3 +24,13 @@ create_db() {
 # assume it) - the odd one out on purpose
 create_db invidious kemal "$INVIDIOUS_DB_PASSWORD"
 create_db plik      plik  "$PLIK_DB_PASSWORD"
+
+# The two databases initdb leaves behind are PUBLIC-connectable by default,
+# which lets any app role in to read pg_database, pg_roles and pg_settings.
+# Nothing here connects to them (admin work uses the superuser, which ignores
+# ACLs). template0 already has datallowconn=false.
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<-'SQL'
+	REVOKE CONNECT ON DATABASE postgres FROM PUBLIC;
+	REVOKE CONNECT ON DATABASE template1 FROM PUBLIC;
+SQL
+echo "revoked PUBLIC connect on the default databases"

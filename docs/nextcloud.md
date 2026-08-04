@@ -7,7 +7,9 @@ piggybacking on page loads), sharing the `nextcloud` volume.
 The database and cache are **not** in this stack: both come from the shared
 [data](data.md) stack over the internal `data` network — MariaDB 11.8 database
 `nextcloud` (user `nextcloud`, password `NEXTCLOUD_DB_PASSWORD` in the root
-`.env`) and valkey index 0 (`VALKEY_PASSWORD`, same file). Only the app joins
+`.env`) and valkey index 0 as the ACL user `nextcloud`
+(`NEXTCLOUD_VALKEY_PASSWORD`, same file - that user is denied `select`, so it
+can never see Authelia's index 1). Only the app joins
 `proxy`; cron sits on `data` plus the stack's own bridge, because `data` is
 internal and some background jobs need outbound internet.
 

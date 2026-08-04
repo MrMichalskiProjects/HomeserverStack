@@ -57,10 +57,36 @@ services:
   valkey:
     image: valkey/valkey:9.1.1-alpine
     restart: unless-stopped
-    # appendonly: Authelia sessions (and Nextcloud's cache) survive a restart
-    command: ["valkey-server", "--requirepass", "${VALKEY_PASSWORD:?set VALKEY_PASSWORD in the root .env}", "--appendonly", "yes"]
+    # the entrypoint only drops privileges when argv[0] is valkey-server, so
+    # wrapping it in a shell means saying who to run as here
+    user: valkey
+    # The ACL file is written at start from the environment instead of being
+    # passed as --user/--requirepass flags: identical result, except the
+    # passwords never appear in `ps` or `docker inspect`'s Cmd. It lives in
+    # tmpfs, so it is rebuilt on every start and never lands on disk.
+    #
+    # nextcloud is denied `select`, which pins it to index 0 and puts authelia's
+    # sessions on index 1 permanently out of its reach (the nextcloud image has
+    # no dbindex setting, so it never issues SELECT anyway). The reverse does
+    # not hold - authelia needs SELECT to get to index 1 at all.
+    # `default` exists only so the healthcheck has something to PING with.
+    command:
+      - sh
+      - -c
+      - |
+        umask 077
+        cat > /tmp/users.acl <<EOF
+        user default on >$$VALKEY_PASSWORD -@all +ping
+        user nextcloud on >$$NEXTCLOUD_VALKEY_PASSWORD ~* &* +@all -@admin -flushall -flushdb -swapdb -select +client|setinfo
+        user authelia on >$$AUTHELIA_VALKEY_PASSWORD ~* &* +@all -@admin -flushall -flushdb -swapdb +client|setinfo
+        EOF
+        exec valkey-server --aclfile /tmp/users.acl --appendonly yes --dir /data
     environment:
-      VALKEY_PASSWORD: ${VALKEY_PASSWORD}
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?set VALKEY_PASSWORD in the root .env}
+      NEXTCLOUD_VALKEY_PASSWORD: ${NEXTCLOUD_VALKEY_PASSWORD:?set NEXTCLOUD_VALKEY_PASSWORD in the root .env}
+      AUTHELIA_VALKEY_PASSWORD: ${AUTHELIA_VALKEY_PASSWORD:?set AUTHELIA_VALKEY_PASSWORD in the root .env}
+    tmpfs:
+      - /tmp
     volumes:
       - valkeydata:/data
     healthcheck:
