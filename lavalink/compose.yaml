@@ -9,12 +9,9 @@ services:
       LAVALINK_SERVER_PASSWORD: ${LAVALINK_PASSWORD}
     volumes:
       - ./application.yml:/opt/Lavalink/application.yml:ro
-      - plugins:/opt/Lavalink/plugins
+      - ./plugins:/opt/Lavalink/plugins
     networks:
       - proxy
-
-volumes:
-  plugins:
 
 networks:
   proxy:

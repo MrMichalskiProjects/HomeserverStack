@@ -15,6 +15,7 @@ syncthing/data/
 kiwix/zim/*.zim
 beszel/beszel_data/
 beszel/beszel_agent_data/
+lavalink/plugins/
 # SimpleX identity keys + message/file stores (auto-created on first up)
 simplex/smp/
 simplex/xftp/

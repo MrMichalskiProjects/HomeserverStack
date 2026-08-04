@@ -9,28 +9,28 @@ Everything is reachable two ways:
 - **Internet**: `https://<sub>.example.com` - through the reverse proxy, HTTPS,
   services without their own login sit behind the Authelia gate
 
-| Service | LAN port | Subdomain | Auth |
-|---|---|---|---|
-| Homepage dashboard | 8086 | example.com | Authelia |
-| Invidious | 3000 | invidious.example.com | Authelia |
-| Redlib | 8083 | redlib.example.com | Authelia |
-| SearXNG | 8082 | searx.example.com | Authelia |
-| Kiwix | 8085 | kiwix.example.com | Authelia |
-| Authelia | 9091 | auth.example.com | (is the gate) |
-| Nextcloud | 8081 | nextcloud.example.com | own login |
-| Plik | 8084 | plik.example.com | own/anonymous |
-| Lavalink | 2333 | lavalink.example.com | password (`lavalink/.env`) |
-| Syncthing GUI | 8384 (+22000 tcp/udp, 21027 udp) | syncthing.example.com | own login |
-| Odysseus | 7000 | odysseus.example.com | own login |
-| Beszel | 8090 (agent: 45876) | beszel.example.com | own login |
-| Uptime Kuma | 3001 | uptime.example.com | own login |
-| Portainer | 9000 | portainer.example.com | Authelia + own login |
-| Blocky | 53 dns, 4000 metrics | - (LAN only!) | - |
-| VPN (gluetun) | 8888 http-proxy, 8388 shadowsocks | - (LAN only!) | - |
-| WireGuard inbound | 51820/udp (UI: 10086) | wg.example.com (the UI) | Authelia + own login |
-| SimpleX SMP | 5223/tcp | smp.example.com (direct TLS, not nginx) | queue password (`simplex/.env`) |
-| SimpleX XFTP | 5443/tcp (->443) | xftp.example.com (direct TLS, not nginx) | upload password (`simplex/.env`) |
-| nginx | 80 + 443 | - | - |
+| Service            | LAN port                          | Subdomain                                | Auth                             |
+| ------------------ | --------------------------------- | ---------------------------------------- | -------------------------------- |
+| Homepage dashboard | 8086                              | example.com                              | Authelia                         |
+| Invidious          | 3000                              | invidious.example.com                    | Authelia                         |
+| Redlib             | 8083                              | redlib.example.com                       | Authelia                         |
+| SearXNG            | 8082                              | searx.example.com                        | Authelia                         |
+| Kiwix              | 8085                              | kiwix.example.com                        | Authelia                         |
+| Authelia           | 9091                              | auth.example.com                         | (is the gate)                    |
+| Nextcloud          | 8081                              | nextcloud.example.com                    | own login                        |
+| Plik               | 8084                              | plik.example.com                         | own/anonymous                    |
+| Lavalink           | 2333                              | lavalink.example.com                     | password (`lavalink/.env`)       |
+| Syncthing GUI      | 8384 (+22000 tcp/udp, 21027 udp)  | syncthing.example.com                    | own login                        |
+| Odysseus           | 7000                              | odysseus.example.com                     | own login                        |
+| Beszel             | 8090 (agent: 45876)               | beszel.example.com                       | own login                        |
+| Uptime Kuma        | 3001                              | uptime.example.com                       | own login                        |
+| Portainer          | 9000                              | portainer.example.com                    | Authelia + own login             |
+| Blocky             | 53 dns, 4000 metrics              | - (LAN only!)                            | -                                |
+| VPN (gluetun)      | 8888 http-proxy, 8388 shadowsocks | - (LAN only!)                            | -                                |
+| WireGuard inbound  | 51820/udp (UI: 10086)             | wg.example.com (the UI)                  | Authelia + own login             |
+| SimpleX SMP        | 5223/tcp                          | smp.example.com (direct TLS, not nginx)  | queue password (`simplex/.env`)  |
+| SimpleX XFTP       | 5443/tcp (->443)                  | xftp.example.com (direct TLS, not nginx) | upload password (`simplex/.env`) |
+| nginx              | 80 + 443                          | -                                        | -                                |
 
 The reverse proxy reaches containers over the shared external docker network
 `proxy` (172.30.0.0/16, created automatically by `homeserver.sh up`).
@@ -59,34 +59,32 @@ The repo deliberately excludes two kinds of files:
   Restore them from your backup - keep copies in a password manager or
   encrypted storage, the repo alone cannot start the stacks.
 
-### 1. Set your real values (on the laptop, before copying)
+### 1. Set your real values
 
 Tracked files ship with placeholders / neutral defaults. Swap each for your
 real value in one go (examples on the right - use your own):
 
 ```sh
-cd ~/homeserver
+cd ~/HomeserverStack
 swap() { grep -rl "$1" --exclude-dir=odysseus --exclude-dir=.git . | xargs -r sed -i "s|$1|$2|g"; }
-swap 'example\.com'  'YOURDOMAIN.TLD'   # your real domain
-swap 'YOUR-HOSTNAME' 'myserver'         # server name: syncthing, blocky .lan, homepage title, docs
-swap 'Etc/UTC'       'Europe/Berlin'    # your timezone (3 compose files)
+swap 'example\.com'  'YOURDOMAIN.TLD'
+swap 'YOUR-HOSTNAME' 'myserver'
+swap 'Etc/UTC'       'Europe/Berlin'
 sed -i 's/example\.com/YOURDOMAIN.TLD/g' odysseus/.env
 ```
 
 - `192.168.1.100` / `192.168.1.0/24` are the server's LAN IP and subnet
   everywhere - if yours differ, swap them the same way.
-- `YOUR-SSH-HOST` (step 4) is only the rsync target - type your real SSH
-  alias or `user@host` there, nothing to sed.
 
 (`--exclude-dir=odysseus` protects the upstream clone; only our `odysseus/.env`
 needs the swap.)
 
 ### 2. Set the Authelia password
 
-Generate a hash (this pulls a small image; can be run on laptop or server):
+Generate a hash:
 
 ```sh
-docker run --rm authelia/authelia:4.39 authelia crypto hash generate argon2 --password 'YOUR-PASSWORD'
+docker run --rm authelia/authelia:4.39 authelia crypto hash generate argon2
 ```
 
 Paste the `$argon2id$...` output into `authelia/config/users_database.yml`
@@ -94,45 +92,17 @@ replacing `REPLACE_WITH_ARGON2_HASH`. Quote it with single quotes.
 (The file is gitignored; if it's missing after a fresh clone:
 `cp authelia/config/users_database.yml.example authelia/config/users_database.yml`.)
 
-### 3. DNS + router
+### 3. First start
 
-- DNS: `A` record for `YOURDOMAIN.TLD` **and** the subdomains from the table
-  (or one wildcard `*.YOURDOMAIN.TLD`) -> your public IP
-  (`curl ifconfig.me` on the server).
-  If your public IP is dynamic, use a DynDNS updater (e.g. `ddclient` on the
-  server or the router's built-in one).
-- Router: forward **80** and **443** -> `192.168.1.100`.
-  **51820/udp** -> `192.168.1.100` for the inbound WireGuard VPN (safe to
-  expose: WireGuard never answers unauthenticated packets, scanners see
-  nothing there).
-  **5223/tcp** and **5443/tcp** -> `192.168.1.100` for the SimpleX relays
-  (safe to expose: password-gated, and after the cert scrub in the SimpleX
-  section scanners see only an anonymous `CN=none` certificate).
-  Optionally **22000 tcp+udp** for faster Syncthing with remote devices
-  (it works without, via relays).
-
-### 4. Copy to the server
-
-```sh
-rsync -av ~/homeserver/ YOUR-SSH-HOST:/opt/homeserver/   # your ssh alias or user@host
-```
-
-Don't use `--delete` later without excluding data dirs (`syncthing/data`,
-`kiwix/zim`, `beszel/beszel_data`, `simplex/smp` + `simplex/xftp` with the
-SimpleX identity keys, `authelia/config` - the sqlite db lands there - and
-the runtime logs in `nginx/logs`).
-
-### 5. First start (on the server)
-
-First fill `vpn/.env` with your Mullvad WireGuard key/address (mapping is
+First, copy each of `.env.example` to `.env` and generate secrets for them with for example `openssl rand -hex 32`.
+Then fill `vpn/.env` with your Mullvad WireGuard key/address (mapping is
 described in that file and in the VPN section below) - gluetun starts first
 and SearXNG/Redlib run inside its network. For the inbound VPN, put a
 **second** Mullvad device's key/address into `wireguard/config/wg1.conf`,
 then `./wireguard/set-country.sh 1 COUNTRY-CODE` fills the relay half -
 COUNTRY-CODE is the two-letter Mullvad exit country for that group, e.g.
-`jp` (Japan), `ch` (Switzerland) or `us` (USA);
-`./wireguard/set-country.sh list` prints all of them (needs
-`sudo apt install jq`).
+`jp` (Japan), `se` (Sweden) or `us` (USA);
+`./wireguard/set-country.sh list` prints all of them.
 
 Drop your wildcard certificate into `nginx/certs/` as `fullchain.pem` +
 `privkey.pem` (see `nginx/certs/README.md`) - every vhost needs it to start.
@@ -142,10 +112,9 @@ Create `simplex/.env` with the two SimpleX passwords (`SMP_PASSWORD=` and
 refuses to start the stack without them. Adjust `QUOTA` in
 `simplex/compose.yaml` if 10gb isn't right - it's baked in at first start.
 
-```sh
-cd /opt/homeserver
-chmod +x homeserver.sh
+Zmienic to z simplexem i dopisac o snakeoil certachdo nginxa
 
+```sh
 # Kiwix refuses to start with an empty library - grab at least one ZIM first:
 wget -P kiwix/zim/ https://download.kiwix.org/zim/wikipedia/wikipedia_en_simple_all_maxi.zim   # ~300 MB example
 # browse https://library.kiwix.org for more (full English Wikipedia ~100 GB)
@@ -155,7 +124,7 @@ wget -P kiwix/zim/ https://download.kiwix.org/zim/wikipedia/wikipedia_en_simple_
 ./homeserver.sh ps
 ```
 
-### 6. First-run setup - do this from the LAN, ideally before forwarding 80/443
+### 4. First-run setup - from the LAN
 
 1. **Nextcloud** `http://192.168.1.100:8081` - create the admin account
    (database fields are pre-filled from env).
@@ -185,13 +154,13 @@ wget -P kiwix/zim/ https://download.kiwix.org/zim/wikipedia/wikipedia_en_simple_
    local environment.
 10. Add all URLs as monitors in Uptime Kuma.
 
-### 7. Verify from outside (phone on mobile data / VPN)
+### 5. Verify from outside (phone on mobile data / VPN)
 
 - `https://YOURDOMAIN.TLD` -> Authelia login -> homepage dashboard
 - `https://nextcloud.YOURDOMAIN.TLD` -> Nextcloud login
 - `https://<your-public-ip>` -> certificate warning + blank page (scanners see nothing) ✓
 
-### 8. Plug into fail2ban (host)
+### 6. Plug into fail2ban
 
 Docker-published ports bypass the INPUT chain, so a stock fail2ban never sees
 this traffic. The `fail2ban/` folder fixes that: jails ban into the
@@ -207,13 +176,13 @@ sudo systemctl reload fail2ban
 sudo fail2ban-client status        # should list the new jails
 ```
 
-| Jail | Watches | Trigger | Ban |
-|---|---|---|---|
-| sshd | (your existing jail) | - | port set to your real SSH port |
-| authelia | failed gate logins | 5 in 10 min | 1 h, all ports |
-| nextcloud | failed Nextcloud logins | 5 in 10 min | 1 h, all ports |
-| nginx-scanners | any hit on bare IP / unknown host | first hit | 1 day, all ports |
-| nginx-abuse | 401/403/404 floods on real vhosts | 15 in 10 min | 1 h, all ports |
+| Jail           | Watches                           | Trigger      | Ban                            |
+| -------------- | --------------------------------- | ------------ | ------------------------------ |
+| sshd           | (your existing jail)              | -            | port set to your real SSH port |
+| authelia       | failed gate logins                | 5 in 10 min  | 1 h, all ports                 |
+| nextcloud      | failed Nextcloud logins           | 5 in 10 min  | 1 h, all ports                 |
+| nginx-scanners | any hit on bare IP / unknown host | first hit    | 1 day, all ports               |
+| nginx-abuse    | 401/403/404 floods on real vhosts | 15 in 10 min | 1 h, all ports                 |
 
 Notes:
 
@@ -230,6 +199,25 @@ Notes:
   Drop that section if your existing jail.local already sets the port.
 - Authelia's built-in regulation (3 fails -> 5 min) still fires first; the
   fail2ban jail adds the real network-level ban on top.
+
+## 
+
+### 7. DNS + router
+
+- DNS: `A` record for `YOURDOMAIN.TLD` **and** the subdomains from the table
+  (or one wildcard `*.YOURDOMAIN.TLD`) -> your public IP
+  (`curl ifconfig.me` on the server).
+  If your public IP is dynamic, use a DynDNS updater (e.g. `ddclient` on the
+  server or the router's built-in one).
+- Router: forward **80** and **443** -> `192.168.1.100`.
+  **51820/udp** -> `192.168.1.100` for the inbound WireGuard VPN (safe to
+  expose: WireGuard never answers unauthenticated packets, scanners see
+  nothing there).
+  **5223/tcp** and **5443/tcp** -> `192.168.1.100` for the SimpleX relays
+  (safe to expose: password-gated, and after the cert scrub in the SimpleX
+  section scanners see only an anonymous `CN=none` certificate).
+  Optionally **22000 tcp+udp** for faster Syncthing with remote devices
+  (it works without, via relays).
 
 ## Homepage (dashboard)
 
@@ -320,7 +308,7 @@ Ops notes:
   containers: `./homeserver.sh restart searxng redlib odysseus`.
 - Verify the exit IP: `docker exec gluetun wget -qO- https://am.i.mullvad.net/connected`
   - and from a LAN device:
-  `curl -x http://192.168.1.100:8888 https://am.i.mullvad.net/connected`.
+    `curl -x http://192.168.1.100:8888 https://am.i.mullvad.net/connected`.
 
 ## Inbound VPN (WireGuard + WGDashboard)
 
@@ -328,13 +316,13 @@ The `wireguard` stack is the opposite direction of gluetun: devices dial INTO
 home through `YOURDOMAIN.TLD:51820/udp`. Where a device's traffic exits is
 decided by the **address** you give its peer in the dashboard:
 
-| Peer address | Exit | Client DNS to set | MTU |
-|---|---|---|---|
-| 10.8.0.2–126 | home connection (LAN + home IP) | `192.168.1.100` (Blocky - the default) | default |
-| 10.8.0.129–158 | Mullvad **group 1** (wg1) | `10.64.0.1` | `1280` |
-| 10.8.0.161–190 | Mullvad **group 2** (wg2) | `10.64.0.1` | `1280` |
-| 10.8.0.193–222 | Mullvad **group 3** (wg3) | `10.64.0.1` | `1280` |
-| 10.8.0.225–254 | Mullvad **group 4** (wg4) | `10.64.0.1` | `1280` |
+| Peer address   | Exit                            | Client DNS to set                      | MTU     |
+| -------------- | ------------------------------- | -------------------------------------- | ------- |
+| 10.8.0.2–126   | home connection (LAN + home IP) | `192.168.1.100` (Blocky - the default) | default |
+| 10.8.0.129–158 | Mullvad **group 1** (wg1)       | `10.64.0.1`                            | `1280`  |
+| 10.8.0.161–190 | Mullvad **group 2** (wg2)       | `10.64.0.1`                            | `1280`  |
+| 10.8.0.193–222 | Mullvad **group 3** (wg3)       | `10.64.0.1`                            | `1280`  |
+| 10.8.0.225–254 | Mullvad **group 4** (wg4)       | `10.64.0.1`                            | `1280`  |
 
 A **device group** shares one Mullvad uplink: to the outside the whole group
 poses as a single Mullvad device, so 20 phones cost one of the account's five
@@ -445,6 +433,10 @@ Bring your own wildcard cert (`*.YOURDOMAIN.TLD`) and drop `fullchain.pem` +
 reloads every 6 h, so replacing the files in place (e.g. on renewal from
 whoever issued it) is picked up without a restart. Nothing else to maintain
 on this end; there's no ACME client in this stack.
+You can send certs from your main machine to remote one with
+```sh
+rsync -avz LOCAL_PATH_TO_CERT SSH_ALIAS:LOCATION_ON_REMOTE_HOST
+```
 
 ## Bot resistance - what's in place
 

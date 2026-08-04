@@ -10,8 +10,12 @@ Like redlib, searxng queries upstream engines server-side, so it lives in
 gluetun's network namespace — Google/Bing/etc. see a Mullvad IP, and the kill
 switch guarantees no home-IP fallback ([vpn.md](vpn.md)). Hence:
 
-- `SEARXNG_BIND_ADDRESS=0.0.0.0:8082` — a **non-default port**, because
-  redlib already owns 8080 inside the shared namespace;
+- `GRANIAN_PORT=8082` — a **non-default port**, because redlib already owns
+  8080 inside the shared namespace. It must be `GRANIAN_*`: the image serves
+  through granian, which reads `GRANIAN_HOST`/`GRANIAN_PORT` (defaults `::`
+  and `8080`). `SEARXNG_BIND_ADDRESS`/`SEARXNG_PORT` are legacy uwsgi-era
+  vars and are silently ignored — set only those and searxng still binds 8080
+  and dies with `RuntimeError: Address already in use` against redlib;
 - the LAN port lives in `vpn/compose.yaml`, nginx proxies to `gluetun:8082`;
 - vpn stack first; restart searxng after gluetun is recreated.
 

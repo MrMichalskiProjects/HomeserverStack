@@ -27,8 +27,28 @@ working.
 ## Configuration model
 
 `authelia/config/configuration.yml` is **tracked** — it holds no secrets.
-The three secrets (reset-password JWT, session, storage encryption) arrive as
-env vars from the gitignored `authelia/.env` via compose. Also gitignored:
+The three secrets arrive as env vars from the gitignored `authelia/.env`
+(template: `authelia/.env.example`), which compose maps onto Authelia's own
+`AUTHELIA_*` variables. Generate each with `openssl rand -hex 32`; they are
+independent, so never reuse one value for another:
+
+- `JWT_SECRET` → `AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET`.
+  Signs the token embedded in password-reset links. Since there is no SMTP,
+  those links land in `config/notification.txt`. Rotating it only invalidates
+  reset links already in flight, so it is the cheap one to change.
+- `SESSION_SECRET` → `AUTHELIA_SESSION_SECRET`. Signs and encrypts the SSO
+  cookie issued for `example.com` - the cookie every gated vhost's
+  `auth_request` is validating. Rotating it invalidates all cookies at once,
+  i.e. logs every device out and forces a fresh login.
+- `STORAGE_ENCRYPTION_KEY` → `AUTHELIA_STORAGE_ENCRYPTION_KEY`. Encrypts the
+  secret columns in `config/db.sqlite3` (TOTP seeds, WebAuthn credentials).
+  Set it **before first run**: the container refuses to start against a
+  database written with a different key, and swapping it after the fact
+  makes registered 2FA devices unreadable. To rotate deliberately, use
+  `authelia storage encryption change-key`, which re-encrypts the rows
+  instead of orphaning them.
+
+Also gitignored:
 `users_database.yml` (accounts + argon2 hashes), `db.sqlite3` (sessions,
 TOTP devices — lands in the bind-mounted config dir; back the dir up),
 `notification.txt`.

@@ -8,7 +8,7 @@ services:
     environment:
       - SEARXNG_BASE_URL=https://searx.example.com/
       - SEARXNG_SECRET=${SEARXNG_SECRET}
-      - SEARXNG_BIND_ADDRESS=0.0.0.0:8082
+      - GRANIAN_PORT=8082
     cap_drop:
       - ALL
     cap_add:
