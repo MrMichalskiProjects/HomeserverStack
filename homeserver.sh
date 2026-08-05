@@ -25,6 +25,8 @@ dc() {
 ensure_networks() {
   docker network inspect proxy >/dev/null 2>&1 \
     || docker network create --subnet 172.30.0.0/16 proxy
+  docker network inspect data >/dev/null 2>&1 \
+    || docker network create --internal --subnet 172.31.0.0/16 data
 }
 
 case "$cmd" in
