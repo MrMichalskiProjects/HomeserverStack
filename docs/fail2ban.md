@@ -1,7 +1,7 @@
 # fail2ban (host-level bans)
 
 Not a container — fail2ban runs on the **host** (README step 8 copies
-`fail2ban/filter.d/*`, `jail.d/homeserver.local`, and a logrotate file into
+`fail2ban/filter.d/*`, `jail.d/HomeserverStack.local`, and a logrotate file into
 `/etc/`). The stacks' job is only to write greppable logs to disk.
 
 ## Why DOCKER-USER, and why iptables actions
@@ -30,7 +30,7 @@ bans into `DOCKER-USER` where they'd stop protecting host services.
 
 | Jail | Watches | Trigger | Ban |
 |---|---|---|---|
-| `sshd` | host SSH | distro defaults | pins your real SSH port — that's why the whole jail file is **gitignored** (restore from backup after a clone) |
+| `sshd` | host SSH | distro defaults | pins your real SSH port - that's why the whole jail file is **gitignored**; after a clone, copy `HomeserverStack.local.example` to `HomeserverStack.local` and set the port (or restore from backup) |
 | `authelia` | `authelia/config/authelia.log` | 5 failed gate logins / 10 min | 1 h, all ports |
 | `nextcloud` | `nextcloud.log` inside the `nextcloud_nextcloud` volume | 5 failed logins / 10 min | 1 h, all ports |
 | `nginx-scanners` | `nginx/logs/scanners.log` | **first hit** | 1 day, all ports |
@@ -58,7 +58,7 @@ outside: `sudo fail2ban-client unban <ip>` from LAN/SSH.
 - Test that bans land in the right chain:
   `sudo fail2ban-client set nginx-scanners banip 198.51.100.1`, check
   `sudo iptables -nL DOCKER-USER`, then unban.
-- `logrotate.d/homeserver` rotates nginx + Authelia logs weekly ×4 with
+- `logrotate.d/HomeserverStack` rotates nginx + Authelia logs weekly ×4 with
   `copytruncate` (keeps container file handles valid; fail2ban follows
   truncation). Nextcloud rotates its own log.
 - WireGuard (51820) and SimpleX (5223/5443) have **no jail on purpose**:

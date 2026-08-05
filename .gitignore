@@ -1,7 +1,7 @@
 # secrets & private values
 .env
 */.env
-fail2ban/jail.d/homeserver.local
+fail2ban/jail.d/HomeserverStack.local
 wireguard/config/
 wireguard/data/
 authelia/config/users_database.yml

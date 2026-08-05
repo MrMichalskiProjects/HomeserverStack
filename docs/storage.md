@@ -98,7 +98,7 @@ cache is in memory and the query log is off, so restarting it *is* the reset.
 |---|---|---|
 | fail2ban ban history | `/var/lib/fail2ban/fail2ban.sqlite3` | `sudo systemctl stop fail2ban && sudo rm /var/lib/fail2ban/fail2ban.sqlite3 && sudo systemctl start fail2ban` |
 | Active bans (nftables/iptables `DOCKER-USER`) | kernel | `sudo fail2ban-client unban --all` |
-| fail2ban config copies | `/etc/fail2ban/filter.d/*`, `/etc/fail2ban/jail.d/homeserver.local`, `/etc/logrotate.d/homeserver` | Re-copy from `fail2ban/` (README step 8) |
+| fail2ban config copies | `/etc/fail2ban/filter.d/*`, `/etc/fail2ban/jail.d/HomeserverStack.local`, `/etc/logrotate.d/HomeserverStack` | Re-copy from `fail2ban/` (README step 8) |
 | Container stdout logs | `/var/lib/docker/containers/<id>/*-json.log` (invidious caps its own at 4x1 GB) | Removed when the container is recreated; `docker compose ... down && up -d` |
 | `proxy` + `data` networks | Docker | `docker network rm proxy data`; `homeserver.sh up` re-creates both (172.30.0.0/16, and 172.31.0.0/16 `--internal`) |
 

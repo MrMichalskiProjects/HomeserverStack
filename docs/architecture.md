@@ -3,7 +3,7 @@
 One Linux host runs ~19 docker-compose **stacks** — one directory per stack,
 each self-contained (`compose.yaml` + configs + gitignored `.env`), all
 orchestrated by `homeserver.sh`. The repo is edited on a laptop and rsync'd
-to `/opt/homeserver` on the server (README steps 1–4); the server never needs
+to `/opt/HomeserverStack` on the server (README steps 1–4); the server never needs
 git.
 
 ## Traffic map

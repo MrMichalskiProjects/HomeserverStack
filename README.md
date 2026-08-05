@@ -66,7 +66,8 @@ The repo deliberately excludes two kinds of files:
   invidious, vpn, wireguard, lavalink, beszel, odysseus, simplex)
   plus `authelia/config/users_database.yml`,
   `blocky/config/10-local.yml` (has a `.example` beside it),
-  `fail2ban/jail.d/homeserver.local` (contains your SSH port) and the
+  `fail2ban/jail.d/HomeserverStack.local` (contains your SSH port, has a
+  `.example` beside it) and the
   `wireguard/config/` + `wireguard/data/` dirs (server/uplink/peer keys).
   Restore them from your backup - keep copies in a password manager or
   encrypted storage, the repo alone cannot start the stacks.
@@ -145,7 +146,7 @@ run `./homeserver.sh` from unless you mean it.
 Generate a hash:
 
 ```sh
-docker run --rm authelia/authelia:4.39 authelia crypto hash generate argon2
+docker run -it --rm authelia/authelia:4.39 authelia crypto hash generate argon2
 ```
 
 Paste the `$argon2id$...` output into `authelia/config/users_database.yml`
@@ -228,9 +229,13 @@ reading logs the stacks now write to disk: `nginx/logs/`,
 `authelia/config/authelia.log`, and Nextcloud's `nextcloud.log` in its volume.
 
 ```sh
-sudo cp /opt/homeserver/fail2ban/filter.d/* /etc/fail2ban/filter.d/
-sudo cp /opt/homeserver/fail2ban/jail.d/homeserver.local /etc/fail2ban/jail.d/
-sudo cp /opt/homeserver/fail2ban/logrotate.d/homeserver /etc/logrotate.d/
+cd /opt/HomeserverStack/fail2ban/jail.d
+cp HomeserverStack.local.example HomeserverStack.local   # then set your SSH port
+$EDITOR HomeserverStack.local
+
+sudo cp /opt/HomeserverStack/fail2ban/filter.d/* /etc/fail2ban/filter.d/
+sudo cp /opt/HomeserverStack/fail2ban/jail.d/HomeserverStack.local /etc/fail2ban/jail.d/
+sudo cp /opt/HomeserverStack/fail2ban/logrotate.d/HomeserverStack /etc/logrotate.d/
 sudo systemctl reload fail2ban
 sudo fail2ban-client status        # should list the new jails
 ```
@@ -441,7 +446,7 @@ First `./homeserver.sh up simplex` generates identity keys + config into
 `simplex/smp/` and `simplex/xftp/`. Then, on the server:
 
 ```sh
-cd /opt/homeserver
+cd /opt/HomeserverStack
 
 # 1. fingerprints (part of the client addresses below):
 cat simplex/smp/config/fingerprint

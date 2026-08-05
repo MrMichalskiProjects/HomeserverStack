@@ -1,0 +1,75 @@
+# fail2ban jails for the HomeserverStack stacks - copy to HomeserverStack.local
+# (real file is gitignored: it holds your SSH port), then to
+# /etc/fail2ban/jail.d/. Filters go to /etc/fail2ban/filter.d/, see README
+# "fail2ban" section.
+#
+# Why every jail repeats banaction/chain: Docker-published ports bypass the
+# INPUT chain, so bans must land in DOCKER-USER, and they must use an iptables
+# action (a distro-default nftables action would hook the input path only and
+# never see forwarded container traffic). This is set per jail on purpose -
+# a [DEFAULT] here would leak into sshd and every other jail on the host and
+# move their bans into DOCKER-USER, where they'd stop protecting host services.
+#
+# ignoreip: LAN + the docker proxy subnet, so you can't ban yourself from home.
+# Your VPN exit IP is NOT exempt (it can't be - it changes); if you trip a jail,
+# unban with: sudo fail2ban-client unban <ip>
+
+# Set your real SSH port - without this the sshd jail bans port 22 only.
+# (Remove if your existing jail.local already sets it.)
+[sshd]
+enabled  = true
+port     = 22
+
+# Failed logins at the Authelia gate. Complements Authelia's own regulation
+# (3 fails -> 5 min soft ban) with a real network-level ban.
+[authelia]
+enabled   = true
+backend   = auto
+logpath   = /opt/HomeserverStack/authelia/config/authelia.log
+banaction = iptables-allports
+chain     = DOCKER-USER
+maxretry  = 10
+findtime  = 15m
+bantime   = 1h
+ignoreip  = 127.0.0.1/8 192.168.1.0/24 172.30.0.0/16
+
+# Failed Nextcloud logins. Path assumes compose project "nextcloud" ->
+# volume nextcloud_nextcloud.
+# remoteAddr is the real client IP because TRUSTED_PROXIES is set.
+[nextcloud]
+enabled   = true
+backend   = auto
+logpath   = /var/lib/docker/volumes/nextcloud_nextcloud/_data/data/nextcloud.log
+banaction = iptables-allports
+chain     = DOCKER-USER
+maxretry  = 10
+findtime  = 15m
+bantime   = 1h
+ignoreip  = 127.0.0.1/8 192.168.1.0/24 172.30.0.0/16
+
+# Anything in scanners.log spoke to the bare IP / an unknown hostname
+# (nginx's default_server blocks, answered with 444). No legitimate visitor
+# does that: one strike, day-long ban, all ports.
+[nginx-scanners]
+enabled   = true
+backend   = auto
+logpath   = /opt/HomeserverStack/nginx/logs/scanners.log
+banaction = iptables-allports
+chain     = DOCKER-USER
+maxretry  = 1
+findtime  = 1d
+bantime   = 1d
+ignoreip  = 127.0.0.1/8 192.168.1.0/24 172.30.0.0/16
+
+# 401/403/404 floods on the real vhosts = path/exploit probing.
+# Threshold is generous so a broken favicon can't ban you.
+[nginx-abuse]
+enabled   = true
+backend   = auto
+logpath   = /opt/HomeserverStack/nginx/logs/access.log
+banaction = iptables-allports
+chain     = DOCKER-USER
+maxretry  = 15
+findtime  = 10m
+bantime   = 1h
+ignoreip  = 127.0.0.1/8 192.168.1.0/24 172.30.0.0/16
