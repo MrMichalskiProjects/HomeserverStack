@@ -1,6 +1,6 @@
 services:
   lavalink:
-    image: ghcr.io/lavalink-devs/lavalink:4.2.2
+    image: ghcr.io/lavalink-devs/lavalink:latest
     restart: unless-stopped
     ports:
       - "2333:2333"

@@ -6,6 +6,7 @@ services:
       - "8081:80"
     volumes:
       - nextcloud:/var/www/html
+      - ./config/csrf-optout.config.php:/var/www/html/config/csrf-optout.config.php:ro
     environment:
       # mariadb/valkey live in the `data` stack, credentials in the root .env
       MYSQL_HOST: mariadb
@@ -16,12 +17,15 @@ services:
       REDIS_HOST_USER: nextcloud
       REDIS_HOST_PASSWORD: ${NEXTCLOUD_VALKEY_PASSWORD}
       NEXTCLOUD_TRUSTED_DOMAINS: nextcloud.${DOMAIN} ${LAN_IP}
+      # the image enables mod_remoteip (RemoteIPHeader X-Real-IP), so PHP sees the
+      # client IP in REMOTE_ADDR, never nginx's. Anything matching on the proxy
+      # address - OVERWRITECONDADDR, TRUSTED_PROXIES - can therefore never match,
+      # so https has to be forced unconditionally.
       TRUSTED_PROXIES: 172.30.0.0/16
       OVERWRITEPROTOCOL: https
       OVERWRITEHOST: nextcloud.${DOMAIN}
-      OVERWRITECONDADDR: ^172\.30\..*
       OVERWRITECLIURL: https://nextcloud.${DOMAIN}
-      PHP_UPLOAD_LIMIT: 100G
+      PHP_UPLOAD_LIMIT: 1000G
       PHP_MEMORY_LIMIT: 1G
     networks:
       - data

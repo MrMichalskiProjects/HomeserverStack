@@ -54,6 +54,21 @@ Three places must agree:
 3. **Disk**: assembly briefly needs chunks *and* result simultaneously — keep
    ~2× the largest file free in the `nextcloud` volume.
 
+## Extra config (`config/csrf-optout.config.php`)
+
+Nextcloud loads `config/config.php` plus every other `*.config.php` in that
+directory and merges them (the image itself uses this for `redis.config.php`,
+`apcu.config.php`, ...), so anything that has no env var can be bind-mounted in
+read-only instead of being poked in with `occ`. Only `config.php` is ever
+written by Nextcloud, so the `:ro` mount is safe and survives the entrypoint's
+rsync on upgrade.
+
+Currently that file holds `csrf.optout`, which exempts matching user agents
+from SameSite cookie protection - the mobile apps need it or logins/uploads
+fail. The setting **replaces** the upstream default rather than extending it,
+so `/^WebDAVFS/` and `/^Microsoft-WebDAV-MiniRedir/` are repeated in the array
+next to the RaiDrive, CrKey and Nextcloud-android/iOS entries.
+
 ## State & upgrades
 
 One named volume now: `nextcloud_nextcloud` (files + config + `nextcloud.log`).

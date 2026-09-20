@@ -1,6 +1,6 @@
 services:
   redlib:
-    image: quay.io/redlib/redlib:sha-a4d36e9
+    image: ghcr.io/cycneuramus/containers:redlib
     restart: unless-stopped
     network_mode: "container:gluetun"
     user: nobody

@@ -19,16 +19,47 @@ authentication_backend:
 access_control:
   default_policy: 'deny'
   rules:
+    - domain: '{{ env "DOMAIN" }}'
+      policy: 'bypass'
     - domain:
-        - '{{ env "DOMAIN" }}'
         - 'invidious.{{ env "DOMAIN" }}'
         - 'redlib.{{ env "DOMAIN" }}'
         - 'searx.{{ env "DOMAIN" }}'
         - 'kiwix.{{ env "DOMAIN" }}'
         - 'wg.{{ env "DOMAIN" }}'
         - 'portainer.{{ env "DOMAIN" }}'
+        - 'plik.{{ env "DOMAIN" }}'
       policy: 'one_factor'
-
+      subject:
+        - "group:all"
+    - domain:
+        - 'invidious.{{ env "DOMAIN" }}'
+        - 'redlib.{{ env "DOMAIN" }}'
+        - 'kiwix.{{ env "DOMAIN" }}'
+      policy: 'one_factor'
+      subject:
+        - "group:media"
+    - domain: 'invidious.{{ env "DOMAIN" }}'
+      policy: 'one_factor'
+      subject: "group:invidious"
+    - domain: 'redlib.{{ env "DOMAIN" }}'
+      policy: 'one_factor'
+      subject: "group:redlib"
+    - domain: 'searx.{{ env "DOMAIN" }}'
+      policy: 'one_factor'
+      subject: "group:searxng"
+    - domain: 'kiwix.{{ env "DOMAIN" }}'
+      policy: 'one_factor'
+      subject: "group:kiwix"
+    - domain: 'wg.{{ env "DOMAIN" }}'
+      policy: 'one_factor'
+      subject: "group:wg"
+    - domain: 'portainer.{{ env "DOMAIN" }}'
+      policy: 'one_factor'
+      subject: "group:portainer"
+    - domain: 'portainer.{{ env "DOMAIN" }}'
+      policy: 'one_factor'
+      subject: "group:portainer"
 session:
   # shared valkey in the `data` stack; index 1 keeps it clear of nextcloud's 0.
   # Sessions now survive an authelia restart (they used to be in-memory).
