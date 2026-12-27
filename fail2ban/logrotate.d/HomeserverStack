@@ -1,7 +1,3 @@
-# Rotation for the logs that nothing else rotates: nginx (the container has no
-# logrotate) and Authelia. Nextcloud rotates nextcloud.log itself.
-# copytruncate keeps the containers' file handles valid and fail2ban follows
-# truncation fine.
 /opt/HomeserverStack/nginx/logs/*.log /opt/HomeserverStack/authelia/config/authelia.log {
     weekly
     rotate 4

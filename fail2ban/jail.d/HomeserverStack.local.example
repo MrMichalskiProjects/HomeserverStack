@@ -1,22 +1,3 @@
-# fail2ban jails for the HomeserverStack stacks - copy to HomeserverStack.local
-# (real file is gitignored: it holds your SSH port and LAN subnet).
-# Mounted into the fail2ban container at /data/jail.d/ (symlinked to
-# /etc/fail2ban/jail.d/); custom filters come from fail2ban/filter.d/.
-#
-# Why container jails repeat banaction/chain: Docker-published ports bypass the
-# INPUT chain, so bans must land in DOCKER-USER, and they must use an iptables
-# action (Docker programs iptables-nft; a native nftables input-hook rule never
-# sees forwarded container traffic). This is set per jail on purpose - sshd
-# lives on the host itself and must ban in INPUT instead.
-#
-# ignoreip: LAN + the docker proxy subnet, so you can't ban yourself from home.
-# Your VPN exit IP is NOT exempt (it can't be - it changes); if you trip a jail,
-# unban with:
-#   sudo docker compose --project-directory fail2ban exec fail2ban fail2ban-client unban <ip>
-
-# Set your real SSH port - without this the sshd jail bans port 22 only.
-# Debian logs sshd to journald (no /var/log/auth.log by default), so the
-# container runs the -debian image variant and mounts the host journal.
 [sshd]
 enabled      = true
 backend      = systemd
@@ -26,8 +7,6 @@ chain        = INPUT
 port         = 22
 ignoreip     = 127.0.0.1/8 192.168.1.0/24 172.30.0.0/16
 
-# Failed logins at the Authelia gate. Complements Authelia's own regulation
-# (3 fails -> 5 min soft ban) with a real network-level ban.
 [authelia]
 enabled   = true
 backend   = auto
@@ -39,8 +18,6 @@ findtime  = 15m
 bantime   = 1h
 ignoreip  = 127.0.0.1/8 192.168.1.0/24 172.30.0.0/16
 
-# Failed Nextcloud logins, read from the external nextcloud_nextcloud volume.
-# remoteAddr is the real client IP because TRUSTED_PROXIES is set.
 [nextcloud]
 enabled   = true
 backend   = auto
@@ -52,9 +29,6 @@ findtime  = 15m
 bantime   = 1h
 ignoreip  = 127.0.0.1/8 192.168.1.0/24 172.30.0.0/16
 
-# Anything in scanners.log spoke to the bare IP / an unknown hostname
-# (nginx's default_server blocks, answered with 444). No legitimate visitor
-# does that: one strike, day-long ban, all ports.
 [nginx-scanners]
 enabled   = true
 backend   = auto
@@ -66,8 +40,6 @@ findtime  = 1d
 bantime   = 1d
 ignoreip  = 127.0.0.1/8 192.168.1.0/24 172.30.0.0/16
 
-# 401/403/404 floods on the real vhosts = path/exploit probing.
-# Threshold is generous so a broken favicon can't ban you.
 [nginx-abuse]
 enabled   = true
 backend   = auto
