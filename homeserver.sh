@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 . ./.env
 
-STACKS=(vpn data wireguard authelia blocky homepage nextcloud syncthing invidious redlib searxng odysseus kiwix plik lavalink beszel uptime-kuma portainer fail2ban)
+STACKS=(vpn data wireguard authelia blocky homepage nextcloud syncthing invidious redlib searxng kiwix plik lavalink beszel uptime-kuma portainer fail2ban)
 case "${PROXY:-nginx}" in
   nginx) STACKS=("$PROXY" "${STACKS[@]}") ;;
   none) ;;
@@ -34,14 +34,14 @@ case "$cmd" in
     ensure_networks
     for s in "${targets[@]}"; do
       echo "== $s"
-      if [ "$s" = odysseus ]; then dc "$s" up -d --build; else dc "$s" up -d; fi
+      dc "$s" up -d
     done ;;
   down)
     for s in "${targets[@]}"; do echo "== $s"; dc "$s" down; done ;;
   pull)
     for s in "${targets[@]}"; do
       echo "== $s"
-      if [ "$s" = odysseus ]; then dc "$s" build --pull; else dc "$s" pull; fi
+      dc "$s" pull
     done ;;
   restart)
     for s in "${targets[@]}"; do echo "== $s"; dc "$s" restart; done ;;

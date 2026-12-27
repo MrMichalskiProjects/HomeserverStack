@@ -2,7 +2,7 @@
 
 Self-hosted meta search engine at `https://searx.example.com` (note: subdomain
 `searx`, not `searxng`) / LAN `:8082`. Authelia-gated; also the search box on
-the homepage dashboard and the research backend for Odysseus.
+the homepage dashboard.
 
 ## Placement: inside the Mullvad namespace
 
@@ -32,9 +32,7 @@ switch guarantees no home-IP fallback ([vpn.md](vpn.md)). Hence:
   `172.31.0.0/16` in `FIREWALL_OUTBOUND_SUBNETS`. Left undone on purpose.
 - `image_proxy: true` — result thumbnails are fetched by the server (through
   Mullvad), not by your browser.
-- `formats: [html, json]` — **json is load-bearing**: Odysseus's research
-  agent queries SearXNG's JSON API (`http://localhost:8082` inside the shared
-  namespace). Removing it breaks Odysseus research, not just an API nicety.
+- `formats: [html, json]` - enables SearXNG's JSON API alongside HTML results.
 - `secret_key` comes from `SEARXNG_SECRET` in the gitignored `.env`, keeping
   settings.yml trackable.
 
@@ -45,6 +43,5 @@ recommended by upstream).
 ## Image pin
 
 SearXNG publishes rolling `YYYY.M.D-<commit>` tags, no releases. Upstream
-occasionally ships a broken daily (it has happened — see the pin note in
-`odysseus-mullvad.patch` history), which is exactly why the pin exists: bump
-deliberately, verify search + Odysseus research after. State: none.
+occasionally ships a broken daily, which is exactly why the pin exists: bump
+deliberately and verify search after. State: none.

@@ -88,10 +88,9 @@ override heavily:
   *required* for plik's stream mode, where a download is fed live by the
   uploader's connection.
 
-Other one-offs: odysseus allows `200M` bodies (file uploads to the
-workspace); lavalink's vhost carries a long-lived websocket
-(`/v4/websocket`) which `proxy.conf`'s Upgrade headers already handle —
-Lavalink's 60 s stats messages keep it alive past the idle timeouts.
+Lavalink's vhost carries a long-lived websocket (`/v4/websocket`) which
+`proxy.conf`'s Upgrade headers already handle - its 60 s stats messages keep
+it alive past the idle timeouts.
 
 ## Adding a vhost
 

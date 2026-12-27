@@ -1,6 +1,6 @@
 # Architecture
 
-One Linux host runs ~19 docker-compose **stacks** - one directory per stack,
+One Linux host runs ~18 docker-compose **stacks** - one directory per stack,
 each self-contained (`compose.yaml` + configs + gitignored `.env`), all
 orchestrated by `homeserver.sh`. The repo is edited on a laptop and rsync'd
 to `/opt/HomeserverStack` on the server (README steps 1–4); the server never needs
@@ -27,8 +27,7 @@ git.
   │ uptime-kuma · portainer · wg-UI · gluetun ─────┼── Mullvad ──▶ internet
   │      │                         │ shared netns  │   (egress)
   │      │                         ├ searxng       │
-  │      │                         ├ redlib        │
-  │      │                         └ odysseus (×3) │
+  │      │                         └ redlib        │
   └──────┼─────────────────────────────────────────┘
          │ data net 172.31.0.0/16 (internal, no route out)
   ┌──────┴──────────────────────────┐
@@ -81,8 +80,8 @@ Exceptions to the service-name rule:
 
 Most stacks egress directly through the home connection (Invidious and
 Lavalink *must* — YouTube blocks VPN IPs, and inbound hosting needs the home
-IP anyway). SearXNG, Redlib and all three Odysseus containers instead run
-inside **gluetun's network namespace** (`network_mode: "container:gluetun"`):
+IP anyway). SearXNG and Redlib instead run inside **gluetun's network
+namespace** (`network_mode: "container:gluetun"`):
 they share its Mullvad tunnel and its kill switch — tunnel down means *no*
 traffic, never a leak through the home IP. Consequences that follow from
 shared-namespace mechanics:
@@ -90,7 +89,7 @@ shared-namespace mechanics:
 - their published LAN ports live in `vpn/compose.yaml` (a container without
   its own network namespace cannot publish ports);
 - inside the namespace they are all `localhost` to each other, so each needs
-  a unique port (redlib 8080, searxng 8082, odysseus 7000/8000/80);
+  a unique port (redlib 8080, searxng 8082);
 - the `vpn` stack must start first (`STACKS` order) and the tenants need a
   restart whenever the gluetun container is recreated.
 
@@ -114,7 +113,7 @@ The design goal: **an IP scanner must never learn the domain.**
 |---|---|---|
 | Authelia-gated (no own login) | homepage (root domain), invidious, redlib, searx, kiwix | nginx `auth_request` → Authelia session (see [authelia.md](authelia.md)) |
 | Authelia **and** own login | wireguard dashboard, portainer | both, layered |
-| Own login only | nextcloud, syncthing, odysseus, plik*, lavalink, beszel, uptime-kuma, auth itself | app-level |
+| Own login only | nextcloud, syncthing, plik*, lavalink, beszel, uptime-kuma, auth itself | app-level |
 | LAN-only, no auth | blocky (DNS), gluetun proxies (8888/8388) | never forwarded on the router |
 | Protocol-level crypto | wireguard (51820) | key pairs |
 
@@ -171,8 +170,6 @@ matter:
 - `STACKS` order: `vpn` first (netns dependency), then `data` (four stacks
   need a database before they can start), `nginx` prepended only when
   `PROXY=nginx`.
-- `odysseus` is the one **built** stack (`up -d --build`, `pull` becomes
-  `build --pull`) — it's a patched upstream clone, not an image.
 - `up` creates the `proxy` and `data` networks on demand.
 - Run stacks through the script, not `cd <stack> && docker compose up`: the
   bare form sees only the stack's own `.env`, so every `${DOMAIN}` would come
@@ -213,6 +210,6 @@ matter:
 - **Blocky down** → the whole LAN "loses internet" (it's the DHCP-advertised
   DNS). The Uptime-Kuma DNS monitor is the alarm; `./homeserver.sh restart
   blocky` the fix.
-- **gluetun down/recreated** → searxng/redlib/odysseus unreachable (they
-  live in its namespace) until it's back *and* they're restarted.
+- **gluetun down/recreated** → searxng/redlib unreachable (they live in its
+  namespace) until it's back *and* they're restarted.
 - **nginx down** → LAN ports still work (that's why they exist).

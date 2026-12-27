@@ -35,7 +35,6 @@ values live in the root `.env` and reach the configs on their own - see
 | [invidious.md](invidious.md) | YouTube frontend + companion |
 | [redlib.md](redlib.md) | Reddit frontend (VPN-routed) |
 | [searxng.md](searxng.md) | Meta search (VPN-routed) |
-| [odysseus.md](odysseus.md) | AI workspace: upstream clone + the Mullvad patch |
 | [lavalink.md](lavalink.md) | Discord audio node |
 | **Monitoring & management** | |
 | [beszel.md](beszel.md) | Resource monitoring (hub + host agent) |

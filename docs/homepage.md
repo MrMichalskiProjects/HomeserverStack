@@ -29,8 +29,8 @@ restart:
 `homepage/icons/` holds the logo files (downloaded once from the
 dashboard-icons set, committed) and is mounted at `/app/public/icons`, so
 homepage itself serves them as `/icons/<name>.png` — the browser never
-touches a CDN. Three services without a public logo use tinted Material
-Design SVGs (`upload.svg`, `music.svg`, `crystal-ball.svg` — pre-filled with
+touches a CDN. Two services without a public logo use tinted Material
+Design SVGs (`upload.svg`, `music.svg` - pre-filled with
 `#94a3b8` because raw MDI paths are black and would vanish on the dark
 theme). Adding a tile: entry in `services.yaml` + drop a PNG here
 (`curl -fsSLO https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/<name>.png`).

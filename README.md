@@ -21,7 +21,6 @@ Everything is reachable two ways:
 | Plik               | 8084                              | plik.example.com                         | own/anonymous                    |
 | Lavalink           | 2333                              | lavalink.example.com                     | password (`lavalink/.env`)       |
 | Syncthing GUI      | 8384 (+22000 tcp/udp, 21027 udp)  | syncthing.example.com                    | own login                        |
-| Odysseus           | 7000                              | odysseus.example.com                     | own login                        |
 | Beszel             | 8090 (agent: 45876)               | beszel.example.com                       | own login                        |
 | Uptime Kuma        | 3001                              | uptime.example.com                       | own login                        |
 | Portainer          | 9000                              | portainer.example.com                    | Authelia + own login             |
@@ -52,18 +51,10 @@ This file is the runbook; **how things work** is documented per component in
 
 ### 0. Only after a fresh `git clone`
 
-The repo deliberately excludes two kinds of files:
+The repo deliberately excludes secrets:
 
-- **`odysseus/`** - an upstream clone. Recreate it and re-apply our patch:
-
-  ```sh
-  git clone https://github.com/pewdiepie-archdaemon/odysseus.git odysseus
-  git -C odysseus apply ../odysseus-mullvad.patch
-  ```
-
-- **Secrets** - every `.env` (root, authelia, searxng,
-  invidious, vpn, wireguard, lavalink, beszel, odysseus)
-  plus `authelia/config/users_database.yml`,
+- Every `.env` (root, authelia, searxng, invidious, vpn, wireguard, lavalink,
+  beszel) plus `authelia/config/users_database.yml`,
   `blocky/config/10-local.yml` (has a `.example` beside it),
   `fail2ban/jail.d/HomeserverStack.local` (contains your SSH port, has a
   `.example` beside it) and the
@@ -127,7 +118,7 @@ own way - no file needs editing by hand:
 - **homepage** expands `{{HOMEPAGE_VAR_DOMAIN}}` / `{{HOMEPAGE_VAR_HOSTNAME}}`
   in `config/*.yaml`
 
-Three places variables cannot reach, so they are gitignored files you fill in
+Two places variables cannot reach, so they are gitignored files you fill in
 once:
 
 ```sh
@@ -135,7 +126,6 @@ cp blocky/config/10-local.yml.example blocky/config/10-local.yml
 $EDITOR blocky/config/10-local.yml # blocky has no env vars
 cp fail2ban/jail.d/HomeserverStack.local.example fail2ban/jail.d/HomeserverStack.local
 $EDITOR fail2ban/jail.d/HomeserverStack.local # set your SSH port + LAN subnet
-sed -i "s/example\.com/YOURDOMAIN.TLD/g" odysseus/.env # upstream clone
 ```
 
 A per-stack `.env` overrides the root one for that stack, and your shell's
@@ -177,7 +167,7 @@ wget -P kiwix/zim/ https://download.kiwix.org/zim/wikipedia/wikipedia_en_simple_
 # browse https://library.kiwix.org for more (full English Wikipedia ~100 GB)
 
 ./homeserver.sh config      # validates every compose file
-./homeserver.sh up          # first run pulls everything and builds Odysseus - takes a while
+./homeserver.sh up          # first run pulls everything - takes a while
 ./homeserver.sh ps
 ```
 
@@ -191,23 +181,21 @@ wget -P kiwix/zim/ https://download.kiwix.org/zim/wikipedia/wikipedia_en_simple_
    key into `beszel/.env` -> `./homeserver.sh up beszel`.
 4. **Syncthing** `http://192.168.1.100:8384` - Settings -> GUI -> set user +
    password (it starts without one!).
-5. **Odysseus** `http://192.168.1.100:7000` - admin password:
-   `docker compose --project-directory odysseus logs | grep -i password`
-6. **WGDashboard** `http://192.168.1.100:10086` - log in with the account
+5. **WGDashboard** `http://192.168.1.100:10086` - log in with the account
    from `wireguard/.env`; wg0 + wg1 should already be up (autostart). Add one
    peer per device - the peer's **address** picks its exit (table in the
    Inbound VPN section) - and scan the QR with the phone.
-7. **Authelia** - `https://auth.YOURDOMAIN.TLD`, log in with your
+6. **Authelia** - `https://auth.YOURDOMAIN.TLD`, log in with your
    `users_database.yml` user. For TOTP
    2FA: register a device, the confirmation "email" lands in
    `docker compose --project-directory authelia exec authelia cat /config/notification.txt`,
    then flip `policy: one_factor` -> `two_factor` in
    `authelia/config/configuration.yml` and `./homeserver.sh restart authelia`.
-8. **Portainer** `http://192.168.1.100:9000` - create the admin account
+7. **Portainer** `http://192.168.1.100:9000` - create the admin account
    **within 5 minutes** of the first start (it locks itself afterwards;
    `./homeserver.sh restart portainer` reopens the window), then select the
    local environment.
-9. Add all URLs as monitors in Uptime Kuma.
+8. Add all URLs as monitors in Uptime Kuma.
 
 ### 5. Verify from outside (phone on mobile data / VPN)
 
@@ -334,15 +322,6 @@ What leaves through the tunnel:
   so the kill switch applies: tunnel down -> they have no internet at all
   (pages just error until gluetun reconnects; nothing leaks). Their LAN
   ports (8082/8083) and nginx routing now go through the `vpn` stack.
-- **Odysseus** - completely. All three of its containers (app, chromadb,
-  ntfy) share gluetun's namespace, so the kill switch covers LLM/API calls,
-  DNS, and anything run in the workspace; its bundled searxng is removed and
-  research talks to the main SearXNG at `localhost:8082`. Note:
-  cookbook SSH to remote servers also exits via Mullvad now - they'll see a
-  Mullvad IP, and tunnel-down means those tasks fail instead of leaking.
-  This required patching upstream's `docker-compose.yml`; the diff is saved
-  as `odysseus-mullvad.patch`. After pulling upstream updates, re-apply with:
-  `git -C odysseus checkout docker-compose.yml && git -C odysseus pull && git -C odysseus apply ../odysseus-mullvad.patch`
 - Everything else (Nextcloud, Invidious, Lavalink, …) goes out directly -
   deliberate: YouTube/Reddit-facing playback breaks on VPN IPs, and inbound
   hosting must stay on the home IP anyway (Mullvad has no port forwarding).
@@ -360,10 +339,10 @@ gluetun carries Mullvad's server list; filter with `SERVER_COUNTRIES=` or
 
 Ops notes:
 
-- `homeserver.sh` starts `vpn` first; SearXNG/Redlib/Odysseus fail to start
-  if the gluetun container doesn't exist yet.
+- `homeserver.sh` starts `vpn` first; SearXNG/Redlib fail to start if the
+  gluetun container doesn't exist yet.
 - After gluetun is recreated (e.g. image update), restart the attached
-  containers: `./homeserver.sh restart searxng redlib odysseus`.
+  containers: `./homeserver.sh restart searxng redlib`.
 - Verify the exit IP: `docker exec gluetun wget -qO- https://am.i.mullvad.net/connected`
   - and from a LAN device:
     `curl -x http://192.168.1.100:8888 https://am.i.mullvad.net/connected`.
@@ -452,11 +431,6 @@ rsync -avz LOCAL_PATH_TO_CERT SSH_ALIAS:LOCATION_ON_REMOTE_HOST
 - **Invidious**: YouTube aggressively blocks datacenter/popular IPs; from a
   residential IP behind the auth gate you should be fine. If playback breaks,
   check `docker compose --project-directory invidious logs invidious-companion`.
-- **Odysseus** bundles ChromaDB/ntfy (host ports unchanged:
-  127.0.0.1:8100/8091, published from the vpn stack). Its bundled SearXNG is
-  removed by the patch - research uses the main SearXNG instead. Shared fate:
-  if a SearXNG version bump ever breaks it, odysseus research breaks with it
-  until you roll the pin back.
 - **LAN ports bypass the gate** by design; nothing on the router should forward
   to them except 80/443, 51820/udp for the inbound VPN, and optionally 22000.
 - **Lavalink**: audio node for Discord bots, no web UI. Point the bot at host

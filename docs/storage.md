@@ -12,8 +12,8 @@ command to wipe it. Two kinds of storage are in play:
   them; you delete them with `rm`. Most are gitignored (see `.gitignore`).
 
 `down -v` removes **all** named volumes of that stack, so for multi-volume
-stacks (nextcloud, invidious, odysseus) use `docker volume rm` when you want
-to drop just one.
+stacks (nextcloud, invidious) use `docker volume rm` when you want to drop
+just one.
 
 ## Named volumes
 
@@ -29,12 +29,6 @@ to drop just one.
 | `portainer_portainer-data` | portainer | `/data` | Admin user, endpoints, stacks, settings | Re-run first-run admin setup |
 | `vpn_gluetun-data` | gluetun | `/gluetun` | Mullvad server list cache, port-forward state | Harmless, re-fetched on start |
 | `fail2ban_fail2ban-data` | fail2ban | `/data/db` | `fail2ban.sqlite3` ban database | Active bans cleared on restart; harmless |
-| `odysseus_chromadb-data` | chromadb | `/chroma/chroma` | Vector store (research/memory embeddings) | Embeddings gone, re-indexable |
-| `odysseus_ntfy-cache` | ntfy | `/var/cache/ntfy` | Cached notifications | Harmless |
-
-Only if you run odysseus from a standalone GPU compose file
-(`docker-compose.gpu-*.yml`) you also get `odysseus_searxng-data`
-(`/etc/searxng`). The default `docker-compose.yml` has no bundled SearXNG.
 
 ### Inside `data_mariadbdata`
 
@@ -76,8 +70,6 @@ out, but the volume is disposable.
 | `searxng/config` | searxng | `settings.yml` is **repo config** - keep it; the container may add `uwsgi.ini` | Deleting `settings.yml` breaks the stack |
 | `lavalink/plugins` | lavalink | Downloaded plugin jars (youtube-source). **Must stay `322:322`** - the image runs as the non-root `lavalink` user and writes here on start | Harmless, re-downloaded - but re-`chown 322:322` after |
 | `kiwix/zim` | kiwix | Downloaded `.zim` libraries (tens of GB) | Re-download from the Kiwix library |
-| `odysseus/data` | odysseus | `app.db` (SQLite), `ssh/` key, `huggingface/` model cache, `local/` pip installs | App state gone; model cache is a large re-download |
-| `odysseus/logs` | odysseus | App logs | Harmless |
 
 Read-only config mounts (`blocky/config`, `plik/plikd.cfg`,
 `lavalink/application.yml`, `nginx/templates`, `nginx/snippets`,
@@ -142,11 +134,6 @@ docker compose --project-directory nextcloud down -v
 # accounts and subs live in the shared postgres
 docker compose --project-directory invidious down -v
 
-# odysseus: chromadb + ntfy volumes AND its bind data
-docker compose --project-directory odysseus down -v
-rm -rf odysseus/data odysseus/logs
-# keep the model cache (re-download is several GB):
-#   rm -rf odysseus/data/app.db odysseus/data/uploads
 ```
 
 ### Bind-dir stacks
@@ -218,11 +205,10 @@ accounts, and VPN keys:
 ```sh
 ./homeserver.sh down                              # stop every stack
 docker volume rm $(docker volume ls -q | grep -E \
-  '^(data|nextcloud|invidious|plik|uptime-kuma|portainer|vpn|lavalink|odysseus|fail2ban)_')
+  '^(data|nextcloud|invidious|plik|uptime-kuma|portainer|vpn|lavalink|fail2ban)_')
 rm -rf authelia/config/notification.txt \
        beszel/beszel_data beszel/beszel_agent_data \
        syncthing/data wireguard/config wireguard/data \
-       odysseus/data odysseus/logs \
        nginx/logs homepage/config/logs kiwix/zim/*.zim
 docker network rm proxy data
 ```

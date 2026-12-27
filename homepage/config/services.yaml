@@ -31,10 +31,6 @@
         description: Offline wiki library
 
 - Apps:
-    - Odysseus:
-        icon: /icons/crystal-ball.svg
-        href: https://odysseus.{{HOMEPAGE_VAR_DOMAIN}}
-        description: AI workspace
     - Lavalink:
         icon: /icons/music.svg
         href: https://lavalink.{{HOMEPAGE_VAR_DOMAIN}}

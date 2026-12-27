@@ -12,32 +12,25 @@ sit in `compose.yaml` instead, built from `TZ` and `LAN_SUBNET` in the root
 
 ## The shared-namespace pattern (the complex part)
 
-SearXNG, Redlib and Odysseus's three containers declare
-`network_mode: "container:gluetun"`. That is not "same network" — it is the
-**same network namespace**: one shared IP stack, as if all processes ran on
-one machine whose only route is the tunnel. gluetun's firewall is the kill
-switch: tunnel down → *nothing* leaves, DNS included. Nothing ever falls back
-to the home IP.
+SearXNG and Redlib declare `network_mode: "container:gluetun"`. That is not
+"same network" - it is the **same network namespace**: one shared IP stack, as
+if all processes ran on one machine whose only route is the tunnel. gluetun's
+firewall is the kill switch: tunnel down → *nothing* leaves, DNS included.
+Nothing ever falls back to the home IP.
 
 Mechanical consequences:
 
 - `container_name: gluetun` is pinned (the only stack that does this)
   because `network_mode: "container:…"` and nginx (`gluetun:<port>`) address
   it by name.
-- Tenants cannot publish ports — **their host ports live here** in
-  `vpn/compose.yaml`: 8082 (searxng), 8083→8080 (redlib), 7000 (odysseus UI),
-  `127.0.0.1:`8100→8000 (chromadb), `127.0.0.1:`8091→80 (ntfy).
+- Tenants cannot publish ports - **their host ports live here** in
+  `vpn/compose.yaml`: 8082 (searxng) and 8083→8080 (redlib).
 - Inside the namespace everyone is `localhost`; ports must not collide
-  (redlib owns 8080, searxng binds 8082, odysseus talks to chromadb/searxng
-  on localhost). gluetun's own control server is moved off its `:8000`
-  default to `127.0.0.1:8001` — chromadb owns 8000.
-- `extra_hosts: host.docker.internal:host-gateway` is declared **here** and
-  inherited by every tenant (compose forbids it on containers without their
-  own namespace) — that's how Odysseus reaches host services like Ollama.
+  (redlib owns 8080, searxng binds 8082).
 - The `vpn` stack is first in `STACKS`; tenants fail to start if the gluetun
-  container doesn't exist, and need `./homeserver.sh restart searxng redlib
-  odysseus` after gluetun is **recreated** (image bump), because their
-  namespace reference goes stale.
+  container doesn't exist, and need `./homeserver.sh restart searxng redlib`
+  after gluetun is **recreated** (image bump), because their namespace
+  reference goes stale.
 
 ## DNS
 

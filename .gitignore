@@ -10,7 +10,6 @@ authelia/config/notification.txt
 nginx/certs/*.pem
 
 # runtime data
-odysseus/
 syncthing/data/
 kiwix/zim/*.zim
 beszel/beszel_data/
