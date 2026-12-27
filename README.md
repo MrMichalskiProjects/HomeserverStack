@@ -32,6 +32,7 @@ Everything is reachable two ways:
 | SimpleX XFTP       | 5443/tcp (->443)                  | xftp.example.com (direct TLS, not nginx) | upload password (`simplex/.env`) |
 | nginx              | 80 + 443                          | -                                        | -                                |
 | data (mariadb + postgres + valkey) | - (internal network only) | -                              | passwords in the root `.env`     |
+| fail2ban           | - (host network)                  | -                                        | -                                |
 
 The reverse proxy reaches containers over the shared external docker network
 `proxy` (172.30.0.0/16, created automatically by `homeserver.sh up`).
@@ -128,12 +129,14 @@ own way - no file needs editing by hand:
 - **homepage** expands `{{HOMEPAGE_VAR_DOMAIN}}` / `{{HOMEPAGE_VAR_HOSTNAME}}`
   in `config/*.yaml`
 
-Two places variables cannot reach, so they are gitignored files you fill in
+Three places variables cannot reach, so they are gitignored files you fill in
 once:
 
 ```sh
 cp blocky/config/10-local.yml.example blocky/config/10-local.yml
 $EDITOR blocky/config/10-local.yml # blocky has no env vars
+cp fail2ban/jail.d/HomeserverStack.local.example fail2ban/jail.d/HomeserverStack.local
+$EDITOR fail2ban/jail.d/HomeserverStack.local # set your SSH port + LAN subnet
 sed -i "s/example\.com/YOURDOMAIN.TLD/g" odysseus/.env # upstream clone
 ```
 
@@ -218,49 +221,50 @@ wget -P kiwix/zim/ https://download.kiwix.org/zim/wikipedia/wikipedia_en_simple_
 
 - `https://YOURDOMAIN.TLD` -> Authelia login -> homepage dashboard
 - `https://nextcloud.YOURDOMAIN.TLD` -> Nextcloud login
-- `https://<your-public-ip>` -> certificate warning + blank page (scanners see nothing) ✓
+- `https://<your-public-ip>` -> certificate warning + blank page (scanners see nothing)
 
-### 6. Plug into fail2ban
+### 6. Verify fail2ban + install logrotate
 
-Docker-published ports bypass the INPUT chain, so a stock fail2ban never sees
-this traffic. The `fail2ban/` folder fixes that: jails ban into the
-`DOCKER-USER` chain (with iptables actions - Docker still programs iptables),
-reading logs the stacks now write to disk: `nginx/logs/`,
-`authelia/config/authelia.log`, and Nextcloud's `nextcloud.log` in its volume.
+`fail2ban` runs as a container (`network_mode: host`, `NET_ADMIN` + `NET_RAW`)
+started by `./homeserver.sh up`. Because Docker-published ports bypass the
+`INPUT` chain, the container jails ban into `DOCKER-USER` using iptables
+actions, while `sshd` bans into `INPUT` (reading the host systemd journal
+read-only). Logs come from `nginx/logs/`, `authelia/config/authelia.log`, and
+the external `nextcloud_nextcloud` volume.
+
+Install the host logrotate rule (rotates nginx + Authelia logs weekly with
+`copytruncate`), disable any host `fail2ban` daemon so two instances don't
+fight, and check the jails:
 
 ```sh
-cd /opt/HomeserverStack/fail2ban/jail.d
-cp HomeserverStack.local.example HomeserverStack.local   # then set your SSH port
-$EDITOR HomeserverStack.local
-
-sudo cp /opt/HomeserverStack/fail2ban/filter.d/* /etc/fail2ban/filter.d/
-sudo cp /opt/HomeserverStack/fail2ban/jail.d/HomeserverStack.local /etc/fail2ban/jail.d/
+sudo systemctl disable --now fail2ban 2>/dev/null || true
 sudo cp /opt/HomeserverStack/fail2ban/logrotate.d/HomeserverStack /etc/logrotate.d/
-sudo systemctl reload fail2ban
-sudo fail2ban-client status        # should list the new jails
+./homeserver.sh restart fail2ban   # picks up nextcloud.log created in step 4
+sudo docker compose --project-directory fail2ban exec fail2ban fail2ban-client status
 ```
 
-| Jail           | Watches                           | Trigger      | Ban                            |
-| -------------- | --------------------------------- | ------------ | ------------------------------ |
-| sshd           | (your existing jail)              | -            | port set to your real SSH port |
-| authelia       | failed gate logins                | 5 in 10 min  | 1 h, all ports                 |
-| nextcloud      | failed Nextcloud logins           | 5 in 10 min  | 1 h, all ports                 |
-| nginx-scanners | any hit on bare IP / unknown host | first hit    | 1 day, all ports               |
-| nginx-abuse    | 401/403/404 floods on real vhosts | 15 in 10 min | 1 h, all ports                 |
+| Jail           | Watches                           | Trigger       | Ban                                    |
+| -------------- | --------------------------------- | ------------- | -------------------------------------- |
+| sshd           | host journald (`ssh`/`sshd`)      | 5 in 10 min   | 10 min on your real SSH port (`INPUT`) |
+| authelia       | failed gate logins                | 10 in 15 min  | 1 h, all ports (`DOCKER-USER`)         |
+| nextcloud      | failed Nextcloud logins           | 10 in 15 min  | 1 h, all ports (`DOCKER-USER`)         |
+| nginx-scanners | any hit on bare IP / unknown host | first hit     | 1 day, all ports (`DOCKER-USER`)       |
+| nginx-abuse    | 401/403/404 floods on real vhosts | 15 in 10 min  | 1 h, all ports (`DOCKER-USER`)         |
 
 Notes:
 
-- Run it **after** the stacks are up once - a jail whose log file doesn't
-  exist yet refuses to start.
+- Nextcloud creates `data/nextcloud.log` only during first-run setup (step 4);
+  restarting `fail2ban` afterwards ensures the `nextcloud` jail starts cleanly.
 - Test that bans land in the right chain:
-  `sudo fail2ban-client set nginx-scanners banip 198.51.100.1`, check
-  `sudo iptables -nL DOCKER-USER`, then `sudo fail2ban-client unban 198.51.100.1`.
+  `sudo docker compose --project-directory fail2ban exec fail2ban fail2ban-client set nginx-scanners banip 198.51.100.1`,
+  check `sudo iptables -nL DOCKER-USER`, then
+  `sudo docker compose --project-directory fail2ban exec fail2ban fail2ban-client unban 198.51.100.1`.
 - LAN (`192.168.1.0/24`) and the proxy subnet are `ignoreip`'d; your VPN exit
   IP is not and can't be. If you ever ban yourself:
-  `sudo fail2ban-client unban <ip>` (from LAN/SSH).
-- The sshd section pins your real SSH port; the whole jail file is gitignored
-  because of it (`.env`-like - restore it from backup after a fresh clone).
-  Drop that section if your existing jail.local already sets the port.
+  `sudo docker compose --project-directory fail2ban exec fail2ban fail2ban-client unban <ip>` (from LAN/SSH).
+- `fail2ban/jail.d/HomeserverStack.local` pins your real SSH port and is
+  gitignored because of it (`.env`-like - restore it from backup after a fresh
+  clone).
 - Authelia's built-in regulation (3 fails -> 5 min) still fires first; the
   fail2ban jail adds the real network-level ban on top.
 
@@ -515,9 +519,9 @@ rsync -avz LOCAL_PATH_TO_CERT SSH_ALIAS:LOCATION_ON_REMOTE_HOST
   brute-force regulation (3 tries -> 5 min ban).
 - **noindex**: `X-Robots-Tag` header on every vhost (and the start page
   itself sits behind the Authelia gate anyway).
-- **fail2ban** (host, see step 8): network bans in the `DOCKER-USER` chain -
-  instant day-ban for bare-IP scanners, plus brute-force jails for Authelia
-  and Nextcloud and a 4xx-flood jail on the proxy.
+- **fail2ban** (container, see step 6): network bans in `DOCKER-USER` and
+  `INPUT` - instant day-ban for bare-IP scanners, plus brute-force jails for
+  SSH, Authelia and Nextcloud and a 4xx-flood jail on the proxy.
 - **Future option**: CrowdSec for reactive banning (its nginx bouncer needs
   lua modules - left out to keep the stock image).
 

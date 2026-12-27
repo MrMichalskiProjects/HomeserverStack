@@ -1,6 +1,6 @@
 # Architecture
 
-One Linux host runs ~19 docker-compose **stacks** — one directory per stack,
+One Linux host runs ~20 docker-compose **stacks** - one directory per stack,
 each self-contained (`compose.yaml` + configs + gitignored `.env`), all
 orchestrated by `homeserver.sh`. The repo is edited on a laptop and rsync'd
 to `/opt/HomeserverStack` on the server (README steps 1–4); the server never needs
@@ -192,7 +192,8 @@ matter:
   cache and sessions - disposable.
 - **Named volumes** (under `/var/lib/docker/volumes/`): `data_mariadbdata`,
   `data_pgdata`, `nextcloud_nextcloud`, `plik_plik-files`,
-  `uptime-kuma_kuma-data`, `portainer_portainer-data`. **Bind dirs**:
+  `uptime-kuma_kuma-data`, `portainer_portainer-data`,
+  `fail2ban_fail2ban-data`. **Bind dirs**:
   `syncthing/data`,
   `authelia/config` (users + config; its database is in mariadb now),
   `beszel/beszel_data`,

@@ -1,0 +1,26 @@
+services:
+  fail2ban:
+    image: crazymax/fail2ban:1.1.1-debian
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      TZ: ${TZ}
+      F2B_DB_PURGE_AGE: 7d
+    volumes:
+      - fail2ban-data:/data/db
+      - ./filter.d:/data/filter.d:ro
+      - ./jail.d:/data/jail.d:ro
+      - ../nginx/logs:/var/log/nginx:ro
+      - ../authelia/config:/var/log/authelia:ro
+      - nextcloud_nextcloud:/var/log/nextcloud:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+
+volumes:
+  fail2ban-data:
+  nextcloud_nextcloud:
+    external: true

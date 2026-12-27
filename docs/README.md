@@ -21,7 +21,7 @@ values live in the root `.env` and reach the configs on their own - see
 | **Edge & security** | |
 | [nginx.md](nginx.md) | Reverse proxy: vhost pattern, catch-all drop, certificates, big-file streaming |
 | [authelia.md](authelia.md) | SSO gate: the `auth_request` flow, policies, TOTP, secrets |
-| [fail2ban.md](fail2ban.md) | Host-level bans in the `DOCKER-USER` chain — why and how |
+| [fail2ban.md](fail2ban.md) | Host-level bans in `DOCKER-USER` and `INPUT` (containerized) - why and how |
 | **Networking** | |
 | [vpn.md](vpn.md) | Outbound Mullvad tunnel (gluetun) + the shared-namespace pattern |
 | [wireguard.md](wireguard.md) | Inbound VPN, device groups, fail-closed policy routing |

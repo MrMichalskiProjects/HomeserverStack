@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 . ./.env
 
-STACKS=(vpn data wireguard authelia blocky homepage nextcloud syncthing invidious redlib searxng odysseus kiwix plik lavalink simplex beszel uptime-kuma portainer)
+STACKS=(vpn data wireguard authelia blocky homepage nextcloud syncthing invidious redlib searxng odysseus kiwix plik lavalink simplex beszel uptime-kuma portainer fail2ban)
 case "${PROXY:-nginx}" in
   nginx) STACKS=("$PROXY" "${STACKS[@]}") ;;
   none) ;;

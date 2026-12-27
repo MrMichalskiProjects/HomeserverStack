@@ -20,7 +20,7 @@ lavalink/plugins/
 simplex/smp/
 simplex/xftp/
 
-# logs (created at runtime; nginx + authelia ones are tailed by host fail2ban)
+# logs (created at runtime; nginx + authelia ones are tailed by fail2ban)
 nginx/logs/
 authelia/config/authelia.log
 homepage/config/logs/

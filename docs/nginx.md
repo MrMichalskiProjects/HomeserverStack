@@ -3,7 +3,7 @@
 Stock `nginx:1.30.4-alpine` with everything mounted read-only:
 `templates/` (two files), `snippets/` (three includes), `certs/`. Only `logs/`
 is writable — the bind mount **shadows the image's stdout symlinks**, turning
-access/error logs back into real files so host fail2ban can tail them (side
+access/error logs back into real files so fail2ban can tail them (side
 effect: `docker compose logs nginx` is quiet; read the files instead).
 
 ## Config layout

@@ -14,7 +14,7 @@ services:
       - ./templates:/etc/nginx/templates:ro
       - ./snippets:/etc/nginx/snippets:ro
       - ./certs:/etc/nginx/certs:ro
-      # shadows the image's stdout symlinks -> real files for host fail2ban
+      # shadows the image's stdout symlinks -> real files for fail2ban
       # (side effect: `docker compose logs nginx` goes quiet; read these files)
       - ./logs:/var/log/nginx
     tmpfs:

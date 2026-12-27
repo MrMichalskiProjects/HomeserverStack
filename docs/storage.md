@@ -28,6 +28,7 @@ to drop just one.
 | `uptime-kuma_kuma-data` | uptime-kuma | `/app/data` | Uploads and TLS/config bits only - monitors and history are in mariadb | Harmless |
 | `portainer_portainer-data` | portainer | `/data` | Admin user, endpoints, stacks, settings | Re-run first-run admin setup |
 | `vpn_gluetun-data` | gluetun | `/gluetun` | Mullvad server list cache, port-forward state | Harmless, re-fetched on start |
+| `fail2ban_fail2ban-data` | fail2ban | `/data/db` | `fail2ban.sqlite3` ban database | Active bans cleared on restart; harmless |
 | `odysseus_chromadb-data` | chromadb | `/chroma/chroma` | Vector store (research/memory embeddings) | Embeddings gone, re-indexable |
 | `odysseus_ntfy-cache` | ntfy | `/var/cache/ntfy` | Cached notifications | Harmless |
 
@@ -63,7 +64,7 @@ out, but the volume is disposable.
 |---|---|---|---|
 | `authelia/config/users_database.yml` | authelia | Users + argon2 password hashes | Users gone (re-create from `.example`) |
 | `authelia/config/notification.txt` | authelia | File-notifier drop: reset/enrol links | Harmless |
-| `authelia/config/authelia.log` | authelia | Auth log, tailed by host fail2ban | Harmless |
+| `authelia/config/authelia.log` | authelia | Auth log, tailed by fail2ban | Harmless |
 | `beszel/beszel_data` | beszel hub | PocketBase DB: hub login, systems, full metrics history | Re-create login **and re-pair the agent** (new key -> `beszel/.env`) |
 | `beszel/beszel_agent_data` | beszel-agent | Agent state/fingerprint | Re-pair with the hub |
 | `wireguard/config` | wireguard | `wg0.conf` / `wg1.conf` - **server private keys + all peers** | New server keys; every client reconfigured from scratch |
@@ -72,7 +73,7 @@ out, but the volume is disposable.
 | `simplex/smp/config` + `smp/data` | smp-server | **Server identity keys** (the address others added) + message queues | Address changes; every contact must re-add the server |
 | `simplex/xftp/config` + `xftp/data` + `xftp/files` | xftp-server | Identity keys + file store (20 GB quota) | Same: address changes, in-flight files gone |
 | `nginx/certs/*.pem` | nginx | Wildcard `fullchain.pem` + `privkey.pem`, and the snakeoil pair | Real cert: restore from your ACME/issuer. Snakeoil: regenerate (`nginx/certs/README.md`) |
-| `nginx/logs` | nginx | access/error/scanners logs, tailed by host fail2ban | Harmless (see the truncate note below) |
+| `nginx/logs` | nginx | access/error/scanners logs, tailed by fail2ban | Harmless (see the truncate note below) |
 | `homepage/config/logs` | homepage | Runtime logs | Harmless |
 | `searxng/config` | searxng | `settings.yml` is **repo config** - keep it; the container may add `uwsgi.ini` | Deleting `settings.yml` breaks the stack |
 | `lavalink/plugins` | lavalink | Downloaded plugin jars (youtube-source). **Must stay `322:322`** - the image runs as the non-root `lavalink` user and writes here on start | Harmless, re-downloaded - but re-`chown 322:322` after |
@@ -83,12 +84,12 @@ out, but the volume is disposable.
 Read-only config mounts (`blocky/config`, `plik/plikd.cfg`,
 `lavalink/application.yml`, `nginx/templates`, `nginx/snippets`,
 `homepage/config/*.yaml`, `homepage/icons`, `data/init`,
-`wireguard/wg-rules.sh`) are repo files, not state - never
+`wireguard/wg-rules.sh`, `fail2ban/filter.d`, `fail2ban/jail.d`) are repo files, not state - never
 delete them to "reset" anything. `data/init` is a special case: postgres reads
 it **only** when `data_pgdata` is empty, so editing it has no effect on a
-running cluster. Two of them are gitignored rather than
-tracked and belong in your backup: `blocky/config/10-local.yml` and
-`authelia/config/users_database.yml`. nginx's `/etc/nginx/conf.d` is a tmpfs
+running cluster. Three of them are gitignored rather than
+tracked and belong in your backup: `blocky/config/10-local.yml`,
+`authelia/config/users_database.yml`, and `fail2ban/jail.d/HomeserverStack.local`. nginx's `/etc/nginx/conf.d` is a tmpfs
 holding the rendered templates - disposable by design, re-created at start. Blocky itself keeps nothing on disk: its
 cache is in memory and the query log is off, so restarting it *is* the reset.
 
@@ -96,9 +97,8 @@ cache is in memory and the query log is off, so restarting it *is* the reset.
 
 | What | Where | Reset |
 |---|---|---|
-| fail2ban ban history | `/var/lib/fail2ban/fail2ban.sqlite3` | `sudo systemctl stop fail2ban && sudo rm /var/lib/fail2ban/fail2ban.sqlite3 && sudo systemctl start fail2ban` |
-| Active bans (nftables/iptables `DOCKER-USER`) | kernel | `sudo fail2ban-client unban --all` |
-| fail2ban config copies | `/etc/fail2ban/filter.d/*`, `/etc/fail2ban/jail.d/HomeserverStack.local`, `/etc/logrotate.d/HomeserverStack` | Re-copy from `fail2ban/` (README step 8) |
+| Active bans (nftables/iptables `DOCKER-USER` + `INPUT`) | kernel | `sudo docker compose --project-directory fail2ban exec fail2ban fail2ban-client unban --all` |
+| Logrotate rule | `/etc/logrotate.d/HomeserverStack` | Re-copy from `fail2ban/logrotate.d/` (README step 6) |
 | Container stdout logs | `/var/lib/docker/containers/<id>/*-json.log` (invidious caps its own at 4x1 GB) | Removed when the container is recreated; `docker compose ... down && up -d` |
 | `proxy` + `data` networks | Docker | `docker network rm proxy data`; `homeserver.sh up` re-creates both (172.30.0.0/16, and 172.31.0.0/16 `--internal`) |
 
@@ -120,6 +120,10 @@ docker compose --project-directory portainer down -v
 
 # gluetun: wipes server-list cache (safe). Credentials live in vpn/.env
 docker compose --project-directory vpn down -v
+
+# fail2ban: wipes ban history database (unban first so rules leave iptables)
+docker compose --project-directory fail2ban exec fail2ban fail2ban-client unban --all
+docker compose --project-directory fail2ban down -v
 
 # data: wipes EVERY shared database at once, both engines (nextcloud,
 # authelia, kuma, invidious, plik). Stop the consumers first - data.md#reset
@@ -205,7 +209,7 @@ rm -f kiwix/zim/*.zim
 
 ### Logs
 
-nginx logs are tailed by host fail2ban and rotated with `copytruncate`, so
+nginx logs are tailed by fail2ban and rotated with `copytruncate`, so
 **truncate, never delete** - `rm` leaves nginx writing to an unlinked inode
 until it's restarted:
 
@@ -223,15 +227,13 @@ accounts, VPN keys, SimpleX identities:
 ```sh
 ./homeserver.sh down                              # stop every stack
 docker volume rm $(docker volume ls -q | grep -E \
-  '^(data|nextcloud|invidious|plik|uptime-kuma|portainer|vpn|lavalink|odysseus)_')
+  '^(data|nextcloud|invidious|plik|uptime-kuma|portainer|vpn|lavalink|odysseus|fail2ban)_')
 rm -rf authelia/config/notification.txt \
        beszel/beszel_data beszel/beszel_agent_data \
        syncthing/data wireguard/config wireguard/data \
        simplex/smp simplex/xftp odysseus/data odysseus/logs \
        nginx/logs homepage/config/logs kiwix/zim/*.zim
 docker network rm proxy data
-sudo systemctl stop fail2ban && sudo rm -f /var/lib/fail2ban/fail2ban.sqlite3
-sudo systemctl start fail2ban
 ```
 
 Then follow the README from step 1 (secrets in the `.env` files and
