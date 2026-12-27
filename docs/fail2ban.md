@@ -86,6 +86,5 @@ sudo docker compose --project-directory fail2ban exec fail2ban fail2ban-client u
   the host to rotate `nginx/logs/*.log` and `authelia/config/authelia.log`
   weekly x4 with `copytruncate` (keeps container file handles valid; fail2ban
   follows truncation). Nextcloud rotates its own log.
-- WireGuard (51820) and SimpleX (5223/5443) have **no jail on purpose**:
-  both protocols ignore unauthenticated traffic, so there is nothing to
-  observe or ban.
+- WireGuard (51820) has **no jail on purpose**: it ignores unauthenticated
+  traffic, so there is nothing to observe or ban.

@@ -16,10 +16,6 @@ kiwix/zim/*.zim
 beszel/beszel_data/
 beszel/beszel_agent_data/
 lavalink/plugins/
-# SimpleX identity keys + message/file stores (auto-created on first up)
-simplex/smp/
-simplex/xftp/
-
 # logs (created at runtime; nginx + authelia ones are tailed by fail2ban)
 nginx/logs/
 authelia/config/authelia.log

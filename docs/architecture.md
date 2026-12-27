@@ -1,6 +1,6 @@
 # Architecture
 
-One Linux host runs ~20 docker-compose **stacks** - one directory per stack,
+One Linux host runs ~19 docker-compose **stacks** - one directory per stack,
 each self-contained (`compose.yaml` + configs + gitignored `.env`), all
 orchestrated by `homeserver.sh`. The repo is edited on a laptop and rsync'd
 to `/opt/HomeserverStack` on the server (README steps 1–4); the server never needs
@@ -11,16 +11,15 @@ git.
 ```
                           INTERNET
                              │
-              router forwards: 80, 443, 51820/udp,
-                    5223, 5443 (, 22000)
+              router forwards: 80, 443, 51820/udp (, 22000)
                              │
         ┌────────────────────┼───────────────────────┐
-        │ 80/443             │ 51820/udp             │ 5223 / 5443
-   ┌────▼─────┐        ┌─────▼──────┐          ┌─────▼──────┐
-   │  nginx   │        │ wireguard  │          │  simplex   │
-   │ (proxy)  │        │ (inbound   │          │ SMP + XFTP │
-   └────┬─────┘        │  VPN)      │          │ (own TLS)  │
-        │ proxy net    └────────────┘          └────────────┘
+        │ 80/443             │ 51820/udp
+   ┌────▼─────┐        ┌─────▼──────┐
+   │  nginx   │        │ wireguard  │
+   │ (proxy)  │        │ (inbound   │
+   └────┬─────┘        │  VPN)      │
+        │ proxy net    └────────────┘
         │ 172.30.0.0/16
   ┌─────┴──────────────────────────────────────────┐
   │ homepage · authelia · nextcloud · syncthing ·  │
@@ -48,9 +47,8 @@ Two ways in, by design:
 - **Internet**: `https://<sub>.example.com` through nginx — TLS, one wildcard
   cert, and Authelia in front of everything that lacks its own login.
 
-Two services sit **outside** nginx on purpose: WireGuard and the SimpleX
-relays authenticate cryptographically at the protocol level, speak their own
-TLS/UDP, and gain nothing from an HTTP proxy (details in their docs).
+WireGuard sits **outside** nginx on purpose: it authenticates cryptographically
+at the protocol level, speaks UDP, and gains nothing from an HTTP proxy.
 
 ## Two shared networks
 
@@ -108,9 +106,6 @@ The design goal: **an IP scanner must never learn the domain.**
 - The wildcard certificate (`nginx/certs/fullchain.pem` + `privkey.pem`,
   gitignored) is user-supplied — there is **no ACME client** in the stack.
   nginx reloads every 6 h, so renewals are just overwriting two files.
-- The SimpleX relays speak raw TLS on their own ports, so the same leak
-  exists there — closed by re-issuing their certs with `CN=none` post-init
-  (their clients pin fingerprints and ignore names; see [simplex.md](simplex.md)).
 - Every vhost sends `X-Robots-Tag: noindex, nofollow`.
 
 ## Auth tiers
@@ -121,7 +116,7 @@ The design goal: **an IP scanner must never learn the domain.**
 | Authelia **and** own login | wireguard dashboard, portainer | both, layered |
 | Own login only | nextcloud, syncthing, odysseus, plik*, lavalink, beszel, uptime-kuma, auth itself | app-level |
 | LAN-only, no auth | blocky (DNS), gluetun proxies (8888/8388) | never forwarded on the router |
-| Protocol-level crypto | wireguard (51820), simplex (5223/5443) | keys / fingerprints + passwords in addresses |
+| Protocol-level crypto | wireguard (51820) | key pairs |
 
 \* plik runs with accounts disabled — anonymous by design, bounded by TTL
 and size caps ([plik.md](plik.md)).
@@ -197,7 +192,6 @@ matter:
   `syncthing/data`,
   `authelia/config` (users + config; its database is in mariadb now),
   `beszel/beszel_data`,
-  `simplex/smp` + `simplex/xftp` (server identity — irreplaceable),
   `wireguard/config` + `wireguard/data` (peer keys). Back these up; never
   `rsync --delete` over the bind dirs.
 - **Images are pinned to exact versions** — updates are deliberate: bump the

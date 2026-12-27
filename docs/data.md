@@ -44,7 +44,7 @@ and keeps the secret out of git ([plik.md](plik.md)).
 | beszel | PocketBase (SQLite) in `beszel/beszel_data` | PocketBase is SQLite-only by design; upstream has ruled out other engines |
 | portainer | BoltDB in `portainer_portainer-data` | Embedded key-value store, no external option |
 | searxng | none | Its bot limiter is off (Authelia gates it), which is the only thing that would want valkey. Wiring it would mean dragging the `data` network into gluetun's namespace - see [searxng.md](searxng.md) |
-| blocky, lavalink, syncthing, kiwix, redlib, simplex, wireguard | files / memory | No SQL database at all |
+| blocky, lavalink, syncthing, kiwix, redlib, wireguard | files / memory | No SQL database at all |
 
 Beszel is now the only service on the box running a database nothing else can
 share.
@@ -361,5 +361,5 @@ What is **not** defended, on purpose - know these before assuming more:
 - **`data` network missing** -> every consumer fails to start with "network
   data not found". `./homeserver.sh up` re-creates it.
 - Everything file-backed (beszel, portainer, syncthing, kiwix, blocky,
-  lavalink, simplex, wireguard, redlib, searxng) is unaffected by all of the
+  lavalink, wireguard, redlib, searxng) is unaffected by all of the
   above.

@@ -37,7 +37,6 @@ values live in the root `.env` and reach the configs on their own - see
 | [searxng.md](searxng.md) | Meta search (VPN-routed) |
 | [odysseus.md](odysseus.md) | AI workspace: upstream clone + the Mullvad patch |
 | [lavalink.md](lavalink.md) | Discord audio node |
-| [simplex.md](simplex.md) | SimpleX SMP/XFTP relays + their trust model |
 | **Monitoring & management** | |
 | [beszel.md](beszel.md) | Resource monitoring (hub + host agent) |
 | [uptime-kuma.md](uptime-kuma.md) | Availability monitoring & alerts |

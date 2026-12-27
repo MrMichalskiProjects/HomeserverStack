@@ -70,8 +70,6 @@ out, but the volume is disposable.
 | `wireguard/config` | wireguard | `wg0.conf` / `wg1.conf` - **server private keys + all peers** | New server keys; every client reconfigured from scratch |
 | `wireguard/data` | wireguard | WGDashboard DB: dashboard users, peer names, jobs, traffic stats | Peers still work (they're in the confs); names/stats lost |
 | `syncthing/data` | syncthing | `/var/syncthing`: **device ID + keys**, config, and the synced folders | New device ID - every peer must re-accept this device |
-| `simplex/smp/config` + `smp/data` | smp-server | **Server identity keys** (the address others added) + message queues | Address changes; every contact must re-add the server |
-| `simplex/xftp/config` + `xftp/data` + `xftp/files` | xftp-server | Identity keys + file store (20 GB quota) | Same: address changes, in-flight files gone |
 | `nginx/certs/*.pem` | nginx | Wildcard `fullchain.pem` + `privkey.pem`, and the snakeoil pair | Real cert: restore from your ACME/issuer. Snakeoil: regenerate (`nginx/certs/README.md`) |
 | `nginx/logs` | nginx | access/error/scanners logs, tailed by fail2ban | Harmless (see the truncate note below) |
 | `homepage/config/logs` | homepage | Runtime logs | Harmless |
@@ -195,13 +193,6 @@ rm -rf wireguard/data
 #   rm -rf wireguard/config wireguard/data
 #   then re-create wg0.conf/wg1.conf from wireguard/wg0.conf.example
 
-# simplex - NEW SERVER ADDRESS, every contact must re-add the relay
-./homeserver.sh down simplex
-rm -rf simplex/smp simplex/xftp
-./homeserver.sh up simplex
-# drop stored messages/files but keep the address (identity is in */config):
-#   rm -rf simplex/smp/data simplex/xftp/data simplex/xftp/files
-
 # kiwix - deletes the downloaded libraries (large re-download)
 ./homeserver.sh down kiwix
 rm -f kiwix/zim/*.zim
@@ -222,7 +213,7 @@ sudo truncate -s 0 nginx/logs/*.log
 ### Everything
 
 Full factory reset of the whole server. This destroys all user data - files,
-accounts, VPN keys, SimpleX identities:
+accounts, and VPN keys:
 
 ```sh
 ./homeserver.sh down                              # stop every stack
@@ -231,7 +222,7 @@ docker volume rm $(docker volume ls -q | grep -E \
 rm -rf authelia/config/notification.txt \
        beszel/beszel_data beszel/beszel_agent_data \
        syncthing/data wireguard/config wireguard/data \
-       simplex/smp simplex/xftp odysseus/data odysseus/logs \
+       odysseus/data odysseus/logs \
        nginx/logs homepage/config/logs kiwix/zim/*.zim
 docker network rm proxy data
 ```
@@ -268,8 +259,7 @@ The short list worth backing up, in priority order:
    Dump them, don't copy `data_mariadbdata` / `data_pgdata` - a file-level copy
    of a running server is not consistent, and it can only be restored into the
    same major.
-2. `wireguard/config`, `simplex/smp/config`, `simplex/xftp/config` -
-   irreplaceable identity keys
+2. `wireguard/config` - irreplaceable identity keys
 3. `syncthing/data/config`, `authelia/config`, `beszel/beszel_data`
 4. `plik_plik-files` (pair it with the postgres dump), `portainer_portainer-data`
 5. `nginx/certs/*.pem` and every `.env` file (not in git by design) - the root

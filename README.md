@@ -28,8 +28,6 @@ Everything is reachable two ways:
 | Blocky             | 53 dns, 4000 metrics              | - (LAN only!)                            | -                                |
 | VPN (gluetun)      | 8888 http-proxy, 8388 shadowsocks | - (LAN only!)                            | -                                |
 | WireGuard inbound  | 51820/udp (UI: 10086)             | wg.example.com (the UI)                  | Authelia + own login             |
-| SimpleX SMP        | 5223/tcp                          | smp.example.com (direct TLS, not nginx)  | queue password (`simplex/.env`)  |
-| SimpleX XFTP       | 5443/tcp (->443)                  | xftp.example.com (direct TLS, not nginx) | upload password (`simplex/.env`) |
 | nginx              | 80 + 443                          | -                                        | -                                |
 | data (mariadb + postgres + valkey) | - (internal network only) | -                              | passwords in the root `.env`     |
 | fail2ban           | - (host network)                  | -                                        | -                                |
@@ -64,7 +62,7 @@ The repo deliberately excludes two kinds of files:
   ```
 
 - **Secrets** - every `.env` (root, authelia, searxng,
-  invidious, vpn, wireguard, lavalink, beszel, odysseus, simplex)
+  invidious, vpn, wireguard, lavalink, beszel, odysseus)
   plus `authelia/config/users_database.yml`,
   `blocky/config/10-local.yml` (has a `.example` beside it),
   `fail2ban/jail.d/HomeserverStack.local` (contains your SSH port, has a
@@ -173,10 +171,6 @@ Drop your wildcard certificate into `nginx/certs/` as `fullchain.pem` +
 `privkey.pem` (see `nginx/certs/README.md`) - every vhost needs it to start.
 Also generate snakeoil cert as described in README in `nginx/certs/`
 
-Adjust `QUOTA` in `simplex/compose.yaml` if 10gb isn't right - it's baked in
-at first start.
-
-
 ```sh
 # Kiwix refuses to start with an empty library - grab at least one ZIM first:
 wget -P kiwix/zim/ https://download.kiwix.org/zim/wikipedia/wikipedia_en_simple_all_maxi.zim   # ~300 MB example
@@ -209,13 +203,11 @@ wget -P kiwix/zim/ https://download.kiwix.org/zim/wikipedia/wikipedia_en_simple_
    `docker compose --project-directory authelia exec authelia cat /config/notification.txt`,
    then flip `policy: one_factor` -> `two_factor` in
    `authelia/config/configuration.yml` and `./homeserver.sh restart authelia`.
-8. **SimpleX** - run the post-init steps in the SimpleX section (fingerprints
-   -> cert scrub -> retention -> restart), then add both addresses to the app.
-9. **Portainer** `http://192.168.1.100:9000` - create the admin account
+8. **Portainer** `http://192.168.1.100:9000` - create the admin account
    **within 5 minutes** of the first start (it locks itself afterwards;
    `./homeserver.sh restart portainer` reopens the window), then select the
    local environment.
-10. Add all URLs as monitors in Uptime Kuma.
+9. Add all URLs as monitors in Uptime Kuma.
 
 ### 5. Verify from outside (phone on mobile data / VPN)
 
@@ -281,9 +273,6 @@ Notes:
   **51820/udp** -> `192.168.1.100` for the inbound WireGuard VPN (safe to
   expose: WireGuard never answers unauthenticated packets, scanners see
   nothing there).
-  **5223/tcp** and **5443/tcp** -> `192.168.1.100` for the SimpleX relays
-  (safe to expose: password-gated, and after the cert scrub in the SimpleX
-  section scanners see only an anonymous `CN=none` certificate).
   Optionally **22000 tcp+udp** for faster Syncthing with remote devices
   (it works without, via relays).
 
@@ -432,69 +421,6 @@ Notes:
 - After editing any `config/wg*.conf` by hand:
   `./homeserver.sh restart wireguard` (or bounce one interface as above).
 
-## SimpleX messaging (SMP + XFTP)
-
-Two self-hosted relays for the SimpleX Chat apps: `smp-server` (message
-queues, port 5223) and `xftp-server` (file chunks, container 443 published
-as **5443**). Both speak their own TLS, and clients trust the **CA
-fingerprint in the server address**, not the hostname - so they sit outside
-nginx and the wildcard cert and publish their ports directly (step 3), like
-WireGuard. Messages and files are E2E-encrypted blobs the server can't read;
-creating queues / uploading files requires the password part of the address
-(`simplex/.env`), while contacts receiving from you need no password. No
-fail2ban jail on purpose, same reasoning as WireGuard: nothing
-unauthenticated gets past the TLS handshake, and logs go to container
-stdout, not files.
-
-First `./homeserver.sh up simplex` generates identity keys + config into
-`simplex/smp/` and `simplex/xftp/`. Then, on the server:
-
-```sh
-cd /opt/HomeserverStack
-
-# 1. fingerprints (part of the client addresses below):
-cat simplex/smp/config/fingerprint
-cat simplex/xftp/config/fingerprint
-
-# 2. the auto-generated certs broadcast smp./xftp.YOURDOMAIN.TLD in their CN
-#    to anyone scanning the ports - re-issue with the snakeoil-style neutral
-#    name (identity/fingerprint unchanged; clients never check the name):
-docker compose --project-directory simplex exec smp-server  smp-server  cert --cn none
-docker compose --project-directory simplex exec xftp-server xftp-server cert --cn none
-
-# 3. keep files 7 days instead of 48 h:
-sudo sed -i 's/^expire_files_hours = .*/expire_files_hours = 168/' simplex/xftp/config/file-server.ini
-
-# 4. apply 2-3:
-./homeserver.sh restart simplex
-
-# 5. verify - subject must say CN=none on both ports:
-echo | openssl s_client -connect 192.168.1.100:5223 2>/dev/null | openssl x509 -noout -subject
-echo | openssl s_client -connect 192.168.1.100:5443 2>/dev/null | openssl x509 -noout -subject
-```
-
-Do the scrub before forwarding 5223/5443 on the router, and repeat check 5
-from outside afterwards. Then move both `ca.key` files
-(`simplex/smp/config/ca.key`, `simplex/xftp/config/ca.key`) into your
-password manager / encrypted backup - whoever holds them can re-issue the
-online cert with the same identity, so upstream advises not leaving them on
-the server (you'll restore one only to run `cert` again). Everything else
-under `simplex/smp` + `simplex/xftp` is the server identity and
-message/file store: losing it means a new fingerprint and every contact
-re-adding your server - back it up.
-
-In the app (Settings -> Network & servers -> SMP servers / XFTP servers), add:
-
-```
-smp://<smp-fingerprint>:<SMP_PASSWORD>@smp.YOURDOMAIN.TLD
-xftp://<xftp-fingerprint>:<XFTP_PASSWORD>@xftp.YOURDOMAIN.TLD:5443
-```
-
-SMP omits its port (5223 is the protocol default); XFTP **needs the explicit
-`:5443`** - the server prints its address without it because inside the
-container it sits on 443. Use each screen's *Test server* before enabling,
-then send a message and a file end-to-end.
-
 ## Certificates
 
 Bring your own wildcard cert (`*.YOURDOMAIN.TLD`) and drop `fullchain.pem` +
@@ -511,10 +437,6 @@ rsync -avz LOCAL_PATH_TO_CERT SSH_ALIAS:LOCATION_ON_REMOTE_HOST
 
 - **Catch-all drop**: requests to the bare IP / wrong hostname get `444`/abort
   on both proxies. IP-range scanners learn nothing.
-- **SimpleX ports (5223/5443)**: their certs are re-issued with `CN=none`
-  post-init (SimpleX section) - a scanner can tell *a* SimpleX relay lives
-  there (generic `SMP server CA` issuer), but not the domain; clients pin
-  fingerprints, so the neutral name changes nothing for them.
 - **Authelia gate** in front of everything that lacks its own login, with
   brute-force regulation (3 tries -> 5 min ban).
 - **noindex**: `X-Robots-Tag` header on every vhost (and the start page
@@ -536,8 +458,7 @@ rsync -avz LOCAL_PATH_TO_CERT SSH_ALIAS:LOCATION_ON_REMOTE_HOST
   if a SearXNG version bump ever breaks it, odysseus research breaks with it
   until you roll the pin back.
 - **LAN ports bypass the gate** by design; nothing on the router should forward
-  to them except 80/443, 51820/udp for the inbound VPN, 5223 + 5443 for
-  SimpleX (and optionally 22000).
+  to them except 80/443, 51820/udp for the inbound VPN, and optionally 22000.
 - **Lavalink**: audio node for Discord bots, no web UI. Point the bot at host
   `lavalink.YOURDOMAIN.TLD`, port `443`, secure/SSL **on** (or LAN
   `192.168.1.100:2333`, insecure) with the password from `lavalink/.env`.
@@ -574,6 +495,5 @@ rsync -avz LOCAL_PATH_TO_CERT SSH_ALIAS:LOCATION_ON_REMOTE_HOST
   Alongside them, named volumes under `/var/lib/docker/volumes/` -
   `nextcloud_nextcloud` (pair it with the MariaDB dump: `config.php` and the
   schema must match), `plik_plik-files`, `portainer_portainer-data` - plus bind
-  dirs `syncthing/data`, `authelia/config`, `beszel/beszel_data`, and
-  `simplex/smp` + `simplex/xftp` (SimpleX identity keys + stores). The root
+  dirs `syncthing/data`, `authelia/config`, and `beszel/beszel_data`. The root
   `.env` is now mandatory backup material too: it holds the database passwords.
